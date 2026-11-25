@@ -9,7 +9,7 @@ import pytest
 
 from reinvent.runmodes.utils.helpers import set_torch_device
 from reinvent.servers import tcp
-from reinvent.servers.tcp import serve, status, stop
+from reinvent.servers.tcp import KEY_STATUS, STATUS_SUCCESS, serve, status, stop
 
 
 def _request(address, payload):
@@ -68,7 +68,7 @@ def test_tcp_server_samples_reinvent(json_config, pytestconfig):
         assert status(address)["running"] is True
 
         response = _request(address, {"num_smiles": num_smiles})
-        assert response["STATUS"] == "SUCCESS"
+        assert response[KEY_STATUS] == STATUS_SUCCESS
         molecules = response["molecules"]
         assert len(molecules) == num_smiles
         for record in molecules:

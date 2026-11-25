@@ -6,7 +6,18 @@ import threading
 import time
 
 from reinvent.servers import tcp
-from reinvent.servers.tcp import _serve, status, stop
+from reinvent.servers.tcp import (
+    CODE_INVALID_JSON,
+    CODE_INVALID_REQUEST,
+    KEY_ERROR_CODE,
+    KEY_ERROR_MESSAGE,
+    KEY_STATUS,
+    STATUS_ERROR,
+    STATUS_SUCCESS,
+    _serve,
+    status,
+    stop,
+)
 
 
 class _Service:
@@ -79,19 +90,19 @@ def test_tcp_server_samples_and_reports_request_errors():
 
         sampled = _request(address, json.dumps({"smiles": "CO", "num_smiles": 3}))
         assert sampled == {
-            "STATUS": "SUCCESS",
+            KEY_STATUS: STATUS_SUCCESS,
             "molecules": [{"SMILES": "CCO", "SMILES_state": 1, "NLL": 0.5}],
         }
         assert service.calls == [("CO", 3)]
 
         invalid_json = _request(address, "{")
-        assert invalid_json["STATUS"] == "ERROR"
-        assert invalid_json["ERROR_CODE"] == "INVALID_JSON"
+        assert invalid_json[KEY_STATUS] == STATUS_ERROR
+        assert invalid_json[KEY_ERROR_CODE] == CODE_INVALID_JSON
 
         invalid_request = _request(address, json.dumps({"smiles": "bad"}))
-        assert invalid_request["STATUS"] == "ERROR"
-        assert invalid_request["ERROR_CODE"] == "INVALID_REQUEST"
-        assert "smiles is required" in invalid_request["ERROR_MESSAGE"]
+        assert invalid_request[KEY_STATUS] == STATUS_ERROR
+        assert invalid_request[KEY_ERROR_CODE] == CODE_INVALID_REQUEST
+        assert "smiles is required" in invalid_request[KEY_ERROR_MESSAGE]
     finally:
         _stop(address, thread)
 

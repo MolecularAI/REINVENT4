@@ -20,6 +20,19 @@ from datetime import datetime
 
 MY_NAME = "reinvent-server"
 
+KEY_STATUS = "status"
+KEY_ERROR_CODE = "error_code"
+KEY_ERROR_MESSAGE = "error_message"
+KEY_ERROR_DETAILS = "error_details"
+
+STATUS_SUCCESS = "success"
+STATUS_ERROR = "error"
+
+CODE_INVALID_JSON = "invalid_json"
+CODE_PROCESSING_ERROR = "processing_error"
+CODE_SERVER_ERROR = "server_error"
+CODE_INVALID_REQUEST = "invalid_request"
+
 # Server startup timeout
 SERVER_START_MAX_TIME = 5  # seconds
 
@@ -29,19 +42,25 @@ _server_instance = None
 logger = logging.getLogger(__name__)
 
 
+def error_payload(error_code: str, message: str) -> Dict[str, Any]:
+    """JSON body for a failed sampling response."""
+
+    return {
+        KEY_STATUS: STATUS_ERROR,
+        KEY_ERROR_CODE: error_code,
+        KEY_ERROR_MESSAGE: message,
+        KEY_ERROR_DETAILS: {},
+    }
+
+
 class ServerError(Exception):
     """Exception for server errors with JSON-formatted error message."""
     
-    def __init__(self, message: str, error_code: str = "SERVER_ERROR"):
+    def __init__(self, message: str, error_code: str = CODE_SERVER_ERROR):
         super().__init__(message)
         self.message = message
         self.error_code = error_code
-        self.json_error = {
-            "STATUS": "ERROR",
-            "ERROR_CODE": error_code,
-            "ERROR_MESSAGE": f"#{MY_NAME}: {message}",
-            "ERROR_DETAILS": {}
-        }
+        self.json_error = error_payload(error_code, f"#{MY_NAME}: {message}")
 
 
 def start(
@@ -168,12 +187,7 @@ class RequestHandler(socketserver.StreamRequestHandler):
             try:
                 json_msg = json.loads(message)
             except json.decoder.JSONDecodeError as e:
-                error_response = {
-                    "STATUS": "ERROR",
-                    "ERROR_CODE": "INVALID_JSON",
-                    "ERROR_MESSAGE": f"Invalid JSON: {str(e)}",
-                    "ERROR_DETAILS": {}
-                }
+                error_response = error_payload(CODE_INVALID_JSON, f"Invalid JSON: {str(e)}")
                 answer = json.dumps(error_response) + '\n'
                 self.wfile.write(answer.encode('utf8'))
                 return
@@ -182,15 +196,10 @@ class RequestHandler(socketserver.StreamRequestHandler):
             try:
             # Call the handler function directly (it's in the same module)
                 response = _handle_reinvent_request(json_msg, self.server.service)
-                logger.debug(f"Response STATUS: {response.get('STATUS', 'UNKNOWN')}")
+                logger.debug(f"Response status: {response.get(KEY_STATUS, 'unknown')}")
             except Exception as e:
                 logger.error(f"Error processing request: {e}", exc_info=True)
-                response = {
-                    "STATUS": "ERROR",
-                    "ERROR_CODE": "PROCESSING_ERROR",
-                    "ERROR_MESSAGE": str(e),
-                    "ERROR_DETAILS": {}
-                }
+                response = error_payload(CODE_PROCESSING_ERROR, str(e))
             
             # Send response
             answer = json.dumps(response)
@@ -201,12 +210,9 @@ class RequestHandler(socketserver.StreamRequestHandler):
         except Exception as e:
             logger.error(f"Unexpected error in handler: {e}", exc_info=True)
             try:
-                error_response = {
-                    "STATUS": "ERROR",
-                    "ERROR_CODE": "SERVER_ERROR",
-                    "ERROR_MESSAGE": f"Unexpected server error: {str(e)}",
-                    "ERROR_DETAILS": {}
-                }
+                error_response = error_payload(
+                    CODE_SERVER_ERROR, f"Unexpected server error: {str(e)}"
+                )
                 answer = json.dumps(error_response) + '\n'
                 self.wfile.write(answer.encode('utf8'))
             except Exception:
@@ -226,7 +232,7 @@ def _handle_reinvent_request(request: Dict[str, Any], service) -> Dict[str, Any]
     Returns
     -------
     Dict[str, Any]
-        JSON response with STATUS and the generated molecules.
+        JSON response with 'status' and the generated molecules.
     """
     print(f"\n{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}: Handling Reinvent request.")
 
@@ -235,18 +241,13 @@ def _handle_reinvent_request(request: Dict[str, Any], service) -> Dict[str, Any]
     try:
         molecules = service.sample(request.get("smiles"), request.get("num_smiles"))
     except ValueError as exc:
-        return {
-            "STATUS": "ERROR",
-            "ERROR_CODE": "INVALID_REQUEST",
-            "ERROR_MESSAGE": str(exc),
-            "ERROR_DETAILS": {},
-        }
+        return error_payload(CODE_INVALID_REQUEST, str(exc))
 
     elapsed = time.perf_counter() - started
     logger.info("Sampled %d molecules in %.3f s", len(molecules), elapsed)
 
     return {
-        "STATUS": "SUCCESS",
+        KEY_STATUS: STATUS_SUCCESS,
         "molecules": molecules,
     }
 
