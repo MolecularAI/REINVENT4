@@ -6,6 +6,7 @@ Start it with:
     python -m reinvent.servers.tcp config.json
 """
 
+import argparse
 import socket
 import sys
 import json
@@ -73,59 +74,74 @@ def start(
     Exception
         If server fails to start
     """
-    global _server_instance
-    
-    # Handle tuple address
     if isinstance(host, tuple):
         host, port = host[0], host[1]
-    
-    # Find available port if port=0
-    if port == 0:
-        logger.debug('Searching for an available port')
-        sock = socket.socket()
-        sock.bind((host, 0))
-        port = sock.getsockname()[1]
-        logger.debug(f'Port {port} is available')
-        sock.close()
-    
-    print(f"Starting server at {host}:{port}", flush=True)
-    print(
-        f"Use 'reinvent-server --server-stop --host {host} --port {port}' to stop the server or press Ctrl+C in the terminal.",
-        flush=True,
-    )
 
-    # Create and run server in main thread
-    server = socketserver.ThreadingTCPServer(
-        (host, port),
-        RequestHandler
-    )
     from reinvent.servers.sampling_service import SamplingService
 
     print(f"Loading sampling model from {config_path}", flush=True)
-    server.service = SamplingService(config_path)
+    return _serve(SamplingService(config_path), host, port)
+
+
+def parse_server(server: Optional[dict] = None) -> Dict[str, Any]:
+    """Read the TCP bind address from the ``[server]`` table."""
+
+    server = server or {}
+    return {
+        "host": server.get("host") or "localhost",
+        "port": int(server.get("port") or 0),
+    }
+
+
+def serve(sections: dict, device, host: str = "localhost", port: int = 0) -> Tuple[str, int]:
+    """Serve sampling requests on ``host`` and ``port``."""
+
+    from reinvent.servers.sampling_service import SamplingService
+
+    if isinstance(host, tuple):
+        host, port = host[0], host[1]
+
+    return _serve(SamplingService(sections=sections, device=device), host, int(port))
+
+
+def _serve(service, host: str, port: int) -> Tuple[str, int]:
+    global _server_instance
+
+    if isinstance(host, tuple):
+        host, port = host[0], host[1]
+
+    if port == 0:
+        logger.debug("Searching for an available port")
+        sock = socket.socket()
+        sock.bind((host, 0))
+        port = sock.getsockname()[1]
+        logger.debug(f"Port {port} is available")
+        sock.close()
+
+    print(f"Starting server at {host}:{port}", flush=True)
+    print(
+        f"Stop it with 'reinvent_server --stop --type tcp --host {host} --port {port}' or press Ctrl+C.",
+        flush=True,
+    )
+
+    server = socketserver.ThreadingTCPServer((host, port), RequestHandler)
+    server.service = service
     print(f"Sampling server ready at {host}:{port}", flush=True)
-    
-    # Store server instance globally for shutdown from signal handlers
+
     _server_instance = server
-    
+
     try:
-        # Run server (blocks until shutdown)
-        # Use poll_interval to make shutdown more responsive
-        # The default SIGINT handler raises KeyboardInterrupt which breaks out of serve_forever()
         server.serve_forever(poll_interval=0.1)
     except KeyboardInterrupt:
-        # Handle Ctrl+C - KeyboardInterrupt is raised by default SIGINT handler
         logger.debug("KeyboardInterrupt received, shutting down server...")
         print("\nShutting down server...")
-        # Explicitly shutdown to ensure clean exit
         server.shutdown()
     finally:
-        # Clean up - ensure server is fully stopped
         _server_instance = None
-        if hasattr(server, 'server_close'):
+        if hasattr(server, "server_close"):
             server.server_close()
         logger.debug(f"Server stopped at {host}:{port}")
-    
+
     return host, port
 
 
@@ -238,8 +254,6 @@ def _handle_reinvent_request(request: Dict[str, Any], service) -> Dict[str, Any]
 def main(argv: Optional[list] = None) -> None:
     """Start the sampling server from a config file."""
 
-    import argparse
-
     from reinvent.utils import setup_logger
 
     parser = argparse.ArgumentParser(description="REINVENT TCP sampling server")
@@ -256,19 +270,47 @@ if __name__ == "__main__":
     main()
 
 
-def stop(address: Tuple[str, int]):
+def add_control_arguments(parser) -> None:
+    """Add the TCP address options used by ``reinvent_server --status`` and ``--stop``."""
+
+    parser.add_argument("--host", default="localhost", help="Server address.")
+    parser.add_argument("--port", type=int, required=True, help="Server port.")
+
+
+def _endpoint(target) -> Tuple[str, int]:
+    """Accept a ``(host, port)`` tuple or the ``reinvent_server`` arguments."""
+
+    if isinstance(target, tuple):
+        host, port = target
+    else:
+        host = getattr(target, "host", "localhost")
+        port = getattr(target, "port", None)
+    if port is None:
+        raise SystemExit("--port is required")
+    return str(host), int(port)
+
+
+def describe(target) -> str:
+    """Address shown for TCP status and stop."""
+
+    host, port = _endpoint(target)
+    return f"{host}:{port}"
+
+
+def stop(target: Union[Tuple[str, int], argparse.Namespace]):
     """Send shutdown request to the server.
-    
+
     Parameters
     ----------
-    address : Tuple[str, int]
-        (host, port) of server to stop
-        
+    target : Tuple[str, int] or argparse.Namespace
+        ``(host, port)`` or the ``reinvent_server`` arguments.
+
     Raises
     ------
     Exception
         If cannot communicate with server
     """
+    address = _endpoint(target)
     try:
         socket_connection = socket.create_connection(address, timeout=2.0)
         socket_connection.send('shutdown'.encode('utf8'))
@@ -277,14 +319,14 @@ def stop(address: Tuple[str, int]):
         raise Exception(f'Could not communicate with socket server at {address}: {e}')
 
 
-def status(address: Tuple[str, int]) -> Dict[str, Any]:
+def status(target: Union[Tuple[str, int], argparse.Namespace]) -> Dict[str, Any]:
     """Check server status by attempting to connect.
-    
+
     Parameters
     ----------
-    address : Tuple[str, int]
-        (host, port) of server to check
-        
+    target : Tuple[str, int] or argparse.Namespace
+        ``(host, port)`` or the ``reinvent_server`` arguments.
+
     Returns
     -------
     Dict[str, Any]
@@ -292,21 +334,24 @@ def status(address: Tuple[str, int]) -> Dict[str, Any]:
         - 'running': bool, whether server is responding
         - 'host': str, hostname
         - 'port': int, port number
+        - 'location': str, address shown to the user
         - 'error': str or None, error message if connection failed
-        
+
     Note
     ----
     This function does not send a request, it only checks if the server
     is accepting connections.
     """
-    host, port = address
+    host, port = _endpoint(target)
+    location = f"{host}:{port}"
     try:
-        sock = socket.create_connection(address, timeout=2.0)
+        sock = socket.create_connection((host, port), timeout=2.0)
         sock.close()
         return {
             'running': True,
             'host': host,
             'port': port,
+            'location': location,
             'error': None
         }
     except Exception as e:
@@ -314,6 +359,7 @@ def status(address: Tuple[str, int]) -> Dict[str, Any]:
             'running': False,
             'host': host,
             'port': port,
+            'location': location,
             'error': str(e)
         }
 

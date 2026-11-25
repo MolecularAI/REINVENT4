@@ -22,6 +22,7 @@ class ReinventConfig(GlobalConfig):
     scheduler: Optional[dict] = None  # TL
     responder: Optional[dict] = None  # Rl, TL, sampling
     filter: Optional[dict] = None  # sampling
+    server: Optional[dict] = None  # long-running server
 
     # RL
     stage: Optional[list] = None

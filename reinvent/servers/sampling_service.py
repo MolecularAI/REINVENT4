@@ -23,13 +23,19 @@ logger = logging.getLogger(__name__)
 class SamplingService:
     """Sampling configuration and model kept for the life of the process."""
 
-    def __init__(self, config_path: str | Path):
-        config_path = Path(config_path)
-        raw = read_config(config_path, config_path.suffix.lstrip(".") or "json")
-        device_name = raw.get("device") or "cpu"
-        self.device = set_torch_device(None, device_name)
+    def __init__(self, config_path: str | Path | None = None, *, sections: dict | None = None, device=None):
+        if config_path is not None:
+            config_path = Path(config_path)
+            raw = read_config(config_path, config_path.suffix.lstrip(".") or "json")
+            device = set_torch_device(None, raw.get("device") or "cpu")
+            sections = extract_sections(raw)
 
-        sections = extract_sections(raw)
+        if sections is None:
+            raise ValueError("a sampling config is required")
+
+        sections = {key: value for key, value in sections.items() if key != "server"}
+        sections = _with_default_num_smiles(sections)
+        self.device = device if device is not None else set_torch_device(None, "cpu")
         self.config = SamplingConfig(**sections)
         self.parameters = self.config.parameters
         self.default_num_smiles = self.parameters.num_smiles
@@ -99,6 +105,18 @@ class SamplingService:
             raise ValueError("smiles is required for this model")
 
         return checked
+
+
+def _with_default_num_smiles(sections: dict, default: int = 1) -> dict:
+    """Use ``default`` when the sampling section does not set ``num_smiles``."""
+
+    parameters = sections.get("parameters")
+    if not isinstance(parameters, dict) or parameters.get("num_smiles") is not None:
+        return sections
+
+    parameters = dict(parameters)
+    parameters["num_smiles"] = default
+    return {**sections, "parameters": parameters}
 
 
 def _positive_int(value, default: int) -> int:

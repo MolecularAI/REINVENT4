@@ -1,0 +1,21 @@
+# REINVENT4 TOML input example for a sampling server
+#
+# reinvent configs/server.toml
+#
+# Each request supplies the input SMILES. smiles_file is not read.
+# Stop the process with Ctrl+C or:
+#   reinvent_server --stop --type tcp --host 127.0.0.1 --port 8080
+
+run_type = "server"
+device = "cpu"
+
+[parameters]
+model_file = "priors/reinvent.prior"
+num_smiles = 10
+unique_molecules = true
+randomize_smiles = true
+
+[server]
+type = "tcp"
+host = "127.0.0.1"
+port = 8080
