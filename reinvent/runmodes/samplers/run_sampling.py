@@ -7,25 +7,23 @@ the negative log likelihood if requested.
 
 __all__ = ["run_sampling"]
 import logging
+from typing import NamedTuple
 
 from torch.utils.tensorboard import SummaryWriter
 import numpy as np
 import torch
 
-from reinvent.runmodes import create_adapter
 from reinvent.runmodes.samplers.reports import (
     SamplingTBReporter,
     SamplingRemoteReporter,
 )
-from reinvent.utils import get_reporter, read_smiles_csv_file, get_tokens_from_vocabulary
+from reinvent.utils import get_reporter, read_smiles_csv_file
 from reinvent.utils.config_parse import validate_tokens
-from reinvent.runmodes.setup_sampler import setup_sampler
 from reinvent.models.model_factory.sample_batch import SampleBatch, SmilesState
 from reinvent.chemistry import conversions
 from reinvent.scoring import Scorer
 from reinvent.runmodes.samplers.pepinvent import PepinventSampler
 from reinvent_plugins.normalizers.rdkit_smiles import normalize
-from .validation import SamplingConfig
 
 logger = logging.getLogger(__name__)
 
@@ -134,10 +132,39 @@ def molecules_from_records(headers, rows) -> list[dict]:
     return [{key: _jsonable(value) for key, value in zip(headers, row)} for row in rows]
 
 
-def sample_molecules(sampler, model_type: str, input_smilies, unique_molecules: bool, smarts: list | None):
-    """Sample, normalize, filter, and return molecule records.
+class SampleResult(NamedTuple):
+    """Sampled molecules and the optional Mol2Mol target-likelihood table."""
+
+    headers: list
+    molecules: list
+    target_nll: tuple | None = None
+
+
+def sample_molecules(
+    sampler,
+    model_type: str,
+    input_smilies,
+    filter_duplicate_and_invalid: bool,
+    smarts_to_remove: list | None,
+    reporters=None,
+    target_smilies: list | None = None,
+) -> SampleResult:
+    """Sample, score, filter, and return molecule records.
 
     The model and sampler are supplied by the caller and are not loaded here.
+    Reporters, when given, see the batch after scoring and before filtering.
+    For Mol2Mol, ``target_smilies`` adds the likelihood of those SMILES given
+    the input SMILES.
+
+    :param sampler: sampler already set up for the loaded model
+    :param model_type: generator name, a key of ``HEADERS``
+    :param input_smilies: SMILES to condition on; ``None`` for Reinvent
+    :param filter_duplicate_and_invalid: drop invalid or duplicate SMILES when true
+    :param smarts_to_remove: SMARTS patterns whose matches are removed, or ``None``
+    :param reporters: reporters called after scoring and before filtering
+    :param target_smilies: Mol2Mol SMILES whose likelihood given ``input_smilies``
+        is computed; ignored for other models and when empty
+    :returns: column headers, molecule records, and the optional target-likelihood table
     """
 
     sampled = draw_sample(sampler, input_smilies)
@@ -151,10 +178,24 @@ def sample_molecules(sampler, model_type: str, input_smilies, unique_molecules: 
         _, valid_idxs = mol2mol_indices(sampled)
         scores = mol2mol_tanimoto(sampler, input_smilies, sampled, valid_idxs)
 
+    if reporters:
+        reporter_kwargs = {"Tanimoto": scores} if model_type == "Mol2Mol" else {}
+        for reporter in reporters:
+            reporter.submit(sampled, **reporter_kwargs)
+
     pre_states = np.array(sampled.states)
-    filtered = apply_sample_filters(sampled, unique_molecules, smarts)
-    headers, rows = build_records(filtered, model_type, scores, pre_states, unique_molecules)
-    return molecules_from_records(headers, rows)
+    filtered = apply_sample_filters(sampled, filter_duplicate_and_invalid, smarts_to_remove)
+    headers, rows = build_records(filtered, model_type, scores, pre_states, filter_duplicate_and_invalid)
+
+    target_nll = None
+    if model_type == "Mol2Mol" and target_smilies:
+        target_input, target, tanimoto, target_nlls = sampler.check_nll(input_smilies, target_smilies)
+        target_nll = (
+            list(HEADERS[model_type]),
+            list(zip(target_input, target, tanimoto, target_nlls)),
+        )
+
+    return SampleResult(headers, molecules_from_records(headers, rows), target_nll)
 
 
 def validate_input_smiles(smilies: list[str], allowed_tokens) -> list[str]:
@@ -192,101 +233,49 @@ def run_sampling(
 ):
     """Sampling run setup"""
 
+    from reinvent.servers.sampling_service import SamplingService
+
     logger.info("Starting Sampling")
 
-    config = SamplingConfig(**input_config)
-    parameters = config.parameters
-    smiles_output_filename = parameters.output_file
+    with SamplingService(sections=input_config, device=device) as service:
+        parameters = service.parameters
+        logger.info(f"Writing sampled SMILES to CSV file {parameters.output_file}")
 
-    agent_model_filename = parameters.model_file
-    adapter, _, model_type = create_adapter(agent_model_filename, "inference", device)
+        input_smilies = None
+        num_input_smilies = 1
 
-    logger.info(f"Using generator {model_type}")
-    logger.info(f"Writing sampled SMILES to CSV file {smiles_output_filename}")
+        if parameters.smiles_file:
+            input_smilies = read_smiles_csv_file(parameters.smiles_file, 0, service.allowed_tokens)
+            num_input_smilies = len(input_smilies)
 
-    # number of smiles to be generated for each input; consistent with batch_size parameter as used in RL
-    # different from batch size used in dataloader which affect cuda memory
-    params = parameters.model_dump()
-    params["batch_size"] = parameters.num_smiles
-    sampler, batch_size = setup_sampler(model_type, params, adapter)
+        num_total_smilies = parameters.num_smiles * num_input_smilies
+        logger.info(f"Sampling {num_total_smilies} SMILES from model {parameters.model_file}")
 
-    try:
-        smiles_input_filename = parameters.smiles_file
-    except KeyError:
-        smiles_input_filename = None
+        if callable(write_config):
+            write_config(service.config.model_dump())
 
-    input_smilies = None
-    num_input_smilies = 1
-
-    if smiles_input_filename:
-        allowed_tokens = get_tokens_from_vocabulary(adapter.vocabulary)
-        input_smilies = read_smiles_csv_file(smiles_input_filename, 0, allowed_tokens)
-        num_input_smilies = len(input_smilies)
-
-    num_total_smilies = parameters.num_smiles * num_input_smilies
-
-    logger.info(f"Sampling {num_total_smilies} SMILES from model {agent_model_filename}")
-
-    # NOTE: for beamsearch the batch size determines the beam size
-    if model_type == "Mol2Mol" and parameters.sample_strategy == "beamsearch":
-        if parameters.num_smiles > 300:
-            logger.warning(f"Sampling with beam search may be very slow")
-
-    if callable(write_config):
-        write_config(config.model_dump())
-
-    sampled = draw_sample(sampler, input_smilies)
-
-    # FIXME: remove atom map numbers from SMILES in chemistry code
-    if model_type == "Libinvent":
-        normalize_libinvent(sampled)
-
-    scores = [-1] * len(sampled.items2)
-    kwargs = {}
-
-    if model_type == "Mol2Mol":
-        # compute Tanimoto similarity between generated compounds and input compounds; return largest
-        _, valid_idxs = mol2mol_indices(sampled)
-        scores = mol2mol_tanimoto(sampler, input_smilies, sampled, valid_idxs)
-
-        kwargs = {"Tanimoto": scores}
-
-    reporters = setup_reporters(tb_logdir)
-
-    for reporter in reporters:
-        reporter.submit(sampled, **kwargs)
-
-    pre_states = np.array(sampled.states)
-    smarts = config.filter.smarts if config.filter else None
-
-    if parameters.unique_molecules:
-        n = len(sampled.smilies)
-        sampled = filter_valid(sampled)
-        logger.info(f"Removed {n - len(sampled.smilies)} invalid SMILES")
-
-    if smarts:
-        n = len(sampled.smilies)
-        sampled = filter_by_pattern(sampled, smarts)
-        logger.info(f"Removed {n - len(sampled.smilies)} SMILES matching a filter pattern")
-
-    headers, records = build_records(
-        sampled, model_type, scores, pre_states, parameters.unique_molecules
-    )
-
-    if model_type == "Mol2Mol" and parameters.target_smiles_path:
-        allowed_tokens = get_tokens_from_vocabulary(adapter.vocabulary)
-        target_smilies = read_smiles_csv_file(parameters.target_smiles_path, 0, allowed_tokens)
-
-        if len(target_smilies) > 0:
-            target_input, target, tanimoto, target_nlls = sampler.check_nll(
-                input_smilies, target_smilies
+        target_smilies = None
+        if service.model_type == "Mol2Mol" and parameters.target_smiles_path:
+            target_smilies = read_smiles_csv_file(
+                parameters.target_smiles_path, 0, service.allowed_tokens
             )
 
-            with open(parameters.target_nll_file, "w") as fh:
-                write_csv(fh, HEADERS[model_type], zip(target_input, target, tanimoto, target_nlls))
+        result = service.sample(
+            input_smilies,
+            reporters=setup_reporters(tb_logdir),
+            target_smilies=target_smilies,
+        )
+        records = [
+            tuple(molecule[header] for header in result.headers) for molecule in result.molecules
+        ]
 
-    with open(smiles_output_filename, "w") as fh:
-        write_csv(fh, headers, records)
+        if result.target_nll is not None:
+            target_headers, target_rows = result.target_nll
+            with open(parameters.target_nll_file, "w") as fh:
+                write_csv(fh, target_headers, target_rows)
+
+        with open(parameters.output_file, "w") as fh:
+            write_csv(fh, result.headers, records)
 
 
 def filter_valid(sampled: SampleBatch) -> SampleBatch:

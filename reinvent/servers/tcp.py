@@ -225,7 +225,7 @@ def _handle_reinvent_request(request: Dict[str, Any], service) -> Dict[str, Any]
     Parameters
     ----------
     request : Dict[str, Any]
-        JSON object with ``smiles`` (string or list) and optional ``num_smiles``.
+        JSON object reflecting Reinvent's configuration file, optionally flattened.
     service
         Loaded :class:`SamplingService`.
 
@@ -238,8 +238,19 @@ def _handle_reinvent_request(request: Dict[str, Any], service) -> Dict[str, Any]
 
     started = time.perf_counter()
 
+    from reinvent.servers.sampling_service import parse_sampling_request
+
     try:
-        molecules = service.sample(request.get("smiles"), request.get("num_smiles"))
+        request = dict(request)
+        smiles = request.pop("smiles", None)
+        seed = request.pop("seed", None)
+        config = parse_sampling_request(service, request)
+        molecules = service.sample(
+            smiles,
+            num_smiles=config.parameters.num_smiles,
+            seed=seed,
+            config=config,
+        ).molecules
     except ValueError as exc:
         return error_payload(CODE_INVALID_REQUEST, str(exc))
 

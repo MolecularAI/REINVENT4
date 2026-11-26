@@ -9,7 +9,16 @@ import pytest
 
 from reinvent.runmodes.utils.helpers import set_torch_device
 from reinvent.servers import tcp
-from reinvent.servers.tcp import KEY_STATUS, STATUS_SUCCESS, serve, status, stop
+from reinvent.servers.tcp import (
+    CODE_INVALID_REQUEST,
+    KEY_ERROR_CODE,
+    KEY_STATUS,
+    STATUS_ERROR,
+    STATUS_SUCCESS,
+    serve,
+    status,
+    stop,
+)
 
 
 def _request(address, payload):
@@ -75,6 +84,18 @@ def test_tcp_server_samples_reinvent(json_config, pytestconfig):
             assert set(record) == {"SMILES", "SMILES_state", "NLL"}
             assert isinstance(record["SMILES"], str) and record["SMILES"]
             assert isinstance(record["NLL"], (int, float))
+
+        def smiles_for(seed):
+            response = _request(address, {"num_smiles": num_smiles, "seed": seed})
+            assert response[KEY_STATUS] == STATUS_SUCCESS
+            return [record["SMILES"] for record in response["molecules"]]
+
+        assert smiles_for(7) == smiles_for(7)
+        assert smiles_for(7) != smiles_for(8)
+
+        rejected = _request(address, {"num_smiles": num_smiles, "seed": -1})
+        assert rejected[KEY_STATUS] == STATUS_ERROR
+        assert rejected[KEY_ERROR_CODE] == CODE_INVALID_REQUEST
 
         stop(address)
         thread.join(timeout=30)

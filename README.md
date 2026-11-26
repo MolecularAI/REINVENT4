@@ -158,7 +158,7 @@ The lists the options in the `server` section depend on the type of server:
   the `smiles` element must be used:
 
   ```json
-  {"smiles": "c1ccccc1[*]", "num_smiles": 10}
+  {"smiles": "c1ccccc1[*]", "num_smiles": 10, "seed": 7}
   ```
 
   A successful response is 
