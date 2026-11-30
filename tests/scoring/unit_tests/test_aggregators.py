@@ -104,8 +104,21 @@ def test_arithmetic_mean_all_nan():
 
 
 @pytest.mark.parametrize("aggregator", [arithmetic_mean, geometric_mean])
-def test_single_component_all_nan(aggregator):
-    result = aggregator([(np.array([np.nan, np.nan], dtype=np.float32), 1.0)])
+def test_all_nan_molecule_warns(aggregator, caplog):
+    data1 = np.array([np.nan, 0.25, 0.5], dtype=np.float32)
+    data2 = np.array([np.nan, 0.81, np.nan], dtype=np.float32)
 
-    assert result.shape == (2,)
-    assert np.all(np.isnan(result))
+    with caplog.at_level("WARNING"):
+        aggregator([(data1, 1.0), (data2, 1.0)])
+
+    records = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(records) == 1
+    assert "NaN for 1 of 3 molecules" in records[0].message
+
+
+@pytest.mark.parametrize("aggregator", [arithmetic_mean, geometric_mean])
+def test_all_molecules_all_nan_raises(aggregator):
+    data = [(np.array([np.nan, np.nan], dtype=np.float32), 1.0)]
+
+    with pytest.raises(RuntimeError, match="NaN for all 2 molecules"):
+        aggregator(data)

@@ -40,6 +40,21 @@ def _aggregate(
     weights[nans] = np.nan
     all_nans = nans.all(axis=0)
 
+    if all_nans.any():
+        n_all_nans = int(all_nans.sum())
+
+        if n_all_nans == len(all_nans):
+            msg = (
+                f"All scoring components returned NaN for all {n_all_nans} molecules "
+                "in the batch: check the scoring component setup"
+            )
+            logger.critical(msg)
+            raise RuntimeError(msg)
+
+        logger.warning(
+            f"All scoring components returned NaN for {n_all_nans} of {len(all_nans)} molecules"
+        )
+
     if mode == "sum":
         sum_weights = np.nansum(weights, axis=0)
         safe_sum_weights = np.where(all_nans, 1.0, sum_weights)
