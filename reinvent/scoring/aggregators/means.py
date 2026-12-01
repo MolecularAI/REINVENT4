@@ -39,8 +39,9 @@ def _aggregate(
     weights = np.array(np.broadcast_to(weights.reshape(-1, 1), scores.shape), dtype=np.float32)
     weights[nans] = np.nan
     all_nans = nans.all(axis=0)
+    have_all_nan_molecules = bool(all_nans.any())
 
-    if all_nans.any():
+    if have_all_nan_molecules:
         n_all_nans = int(all_nans.sum())
 
         if n_all_nans == len(all_nans):
@@ -66,7 +67,7 @@ def _aggregate(
     else:
         raise ValueError(f"Invalid mode '{mode}'")
 
-    if all_nans.any():
+    if have_all_nan_molecules:
         result = np.array(result, copy=True)
         result[all_nans] = np.nan
 

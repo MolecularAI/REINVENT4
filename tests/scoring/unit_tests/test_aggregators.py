@@ -108,7 +108,7 @@ def test_all_nan_molecule_warns(aggregator, caplog):
     data1 = np.array([np.nan, 0.25, 0.5], dtype=np.float32)
     data2 = np.array([np.nan, 0.81, np.nan], dtype=np.float32)
 
-    with caplog.at_level("WARNING"):
+    with caplog.at_level("WARNING", logger="reinvent.scoring.aggregators.means"):
         aggregator([(data1, 1.0), (data2, 1.0)])
 
     records = [r for r in caplog.records if r.levelname == "WARNING"]
