@@ -50,10 +50,11 @@ class SamplingService:
         self.smarts_to_remove = self.config.filter.smarts if self.config.filter else None
 
         logger.info("Loading sampling model %s", self.parameters.model_file)
-        self.adapter, _, self.model_type = create_adapter(
+        self.adapter, save_dict, self.model_type = create_adapter(
             self.parameters.model_file, "inference", self.device
         )
         logger.info("Using generator %s", self.model_type)
+        _apply_stereochemistry_from_metadata(self.parameters, save_dict.get("metadata"))
 
         params = self.parameters.model_dump()
         params["batch_size"] = self.default_num_smiles
@@ -362,6 +363,25 @@ def _check_parsed_request(service, provided: set, config: SamplingConfig) -> Non
             "randomize_smiles was set to True but the model was not trained "
             "with randomized SMILES. Setting randomize_smiles to False."
         )
+
+
+def _apply_stereochemistry_from_metadata(parameters, metadata) -> None:
+    """Turn isomeric SMILES on when the loaded model was trained with stereo.
+
+    The sampling configuration stays unchanged when it already asks for
+    isomeric SMILES, or when the model metadata does not support them.
+    """
+
+    if isinstance(metadata, dict):
+        supports_stereochemistry = metadata.get("supports_stereochemistry", False)
+    else:
+        supports_stereochemistry = getattr(metadata, "supports_stereochemistry", False)
+
+    if supports_stereochemistry and not parameters.isomeric_smiles:
+        logger.info(
+            "Overriding isomeric_smiles=True from model metadata (supports_stereochemistry)"
+        )
+        parameters.isomeric_smiles = True
 
 
 def _check_strategy(sample_strategy) -> None:

@@ -246,6 +246,10 @@ def run_sampling(
 
         if parameters.smiles_file:
             input_smilies = read_smiles_csv_file(parameters.smiles_file, 0, service.allowed_tokens)
+
+            if not input_smilies:
+                raise RuntimeError(f"No valid SMILES read from {parameters.smiles_file}")
+
             num_input_smilies = len(input_smilies)
 
         num_total_smilies = parameters.num_smiles * num_input_smilies
@@ -307,8 +311,10 @@ def filter_by_pattern(sampled: SampleBatch, patterns: list) -> SampleBatch:
     )
 
     custom_alerts = Scorer(config)
-    size = len(sampled.smilies)
-    score_results = custom_alerts(sampled.smilies, np.ones(size), np.ones(size), None)
+    state = np.array(sampled.states)
+    invalid_mask = state != SmilesState.INVALID
+    duplicate_mask = state != SmilesState.DUPLICATE
+    score_results = custom_alerts(sampled.smilies, invalid_mask, duplicate_mask, None)
     mask_idx = np.where(score_results.total_scores == 0, False, True)
 
     return filter_wanted_samples(sampled, mask_idx)

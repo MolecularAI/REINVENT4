@@ -1,6 +1,7 @@
 """Input checks for a sampling server, without loading a model."""
 
 import threading
+from pathlib import Path
 
 import pytest
 import torch
@@ -9,6 +10,7 @@ from reinvent.runmodes.samplers.run_sampling import MODELS_NEEDING_INPUT, Sample
 from reinvent.runmodes.samplers.validation import SamplingConfig
 from reinvent.servers.sampling_service import (
     SamplingService,
+    _apply_stereochemistry_from_metadata,
     _non_negative_int,
     _positive_int,
     _with_default_num_smiles,
@@ -152,8 +154,11 @@ def test_seed_is_reset_before_the_sample(monkeypatch):
     assert draws[0] != draws[1]
 
 
+_MODEL_FILE = str(Path(__file__).resolve())
+
+
 def _configured(model_type, **parameter_overrides):
-    parameters = {"model_file": "prior.model", "num_smiles": 5, "unique_molecules": True}
+    parameters = {"model_file": _MODEL_FILE, "num_smiles": 5, "unique_molecules": True}
     parameters.update(parameter_overrides)
     service = SamplingService.__new__(SamplingService)
     service.model_type = model_type
@@ -196,10 +201,11 @@ def test_request_sampling_settings_override_the_startup_configuration():
 def test_request_must_match_the_loaded_model():
     service = _configured("Reinvent")
 
+    other_model = str(Path(__file__).with_name("test_tcp_server.py").resolve())
     with pytest.raises(ValueError, match="model_file does not match"):
-        parse_sampling_request(service, {"parameters": {"model_file": "other.prior"}})
+        parse_sampling_request(service, {"parameters": {"model_file": other_model}})
     with pytest.raises(ValueError, match="smiles_file is not used"):
-        parse_sampling_request(service, {"smiles_file": "in.smi"})
+        parse_sampling_request(service, {"smiles_file": _MODEL_FILE})
 
     config = parse_sampling_request(service, {"target_smiles_path": "targets.smi"})
     assert config.parameters.target_smiles_path == "targets.smi"
@@ -208,9 +214,9 @@ def test_request_must_match_the_loaded_model():
     assert config.parameters.sample_strategy == "beamsearch"
     assert config.parameters.temperature == 0.2
 
-    with pytest.raises(ValueError, match="sample_strategy must be multinomial or beamsearch"):
+    with pytest.raises(ValueError, match="Input should be 'multinomial' or 'beamsearch'"):
         parse_sampling_request(service, {"sample_strategy": "greedy"})
-    with pytest.raises(ValueError, match="temperature must be a positive number"):
+    with pytest.raises(ValueError, match="Input should be greater than 0"):
         parse_sampling_request(service, {"temperature": -1})
 
 
@@ -284,6 +290,42 @@ def test_sample_uses_startup_values_only_when_the_call_omits_them(monkeypatch):
     assert service.sampler.model.model.temperature == 1.0
     assert seen["filter_duplicate_and_invalid"] is True
     assert seen["smarts_to_remove"] == ["[#6]"]
+
+
+class _StereoFlag:
+    def __init__(self, supports_stereochemistry):
+        self.supports_stereochemistry = supports_stereochemistry
+
+
+class _IsomericFlag:
+    def __init__(self, isomeric_smiles):
+        self.isomeric_smiles = isomeric_smiles
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [{"supports_stereochemistry": True}, _StereoFlag(True)],
+)
+def test_model_stereochemistry_turns_isomeric_smiles_on(metadata):
+    parameters = _IsomericFlag(False)
+    _apply_stereochemistry_from_metadata(parameters, metadata)
+    assert parameters.isomeric_smiles is True
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [None, {}, {"supports_stereochemistry": False}, _StereoFlag(False)],
+)
+def test_missing_stereochemistry_leaves_isomeric_smiles_unchanged(metadata):
+    parameters = _IsomericFlag(False)
+    _apply_stereochemistry_from_metadata(parameters, metadata)
+    assert parameters.isomeric_smiles is False
+
+
+def test_requested_isomeric_smiles_stay_on():
+    parameters = _IsomericFlag(True)
+    _apply_stereochemistry_from_metadata(parameters, {"supports_stereochemistry": True})
+    assert parameters.isomeric_smiles is True
 
 
 def test_close_releases_the_model_and_rejects_later_samples():

@@ -4,6 +4,7 @@ import json
 import socket
 import threading
 import time
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -26,13 +27,16 @@ from reinvent.servers.tcp import (
 )
 
 
+_MODEL_FILE = str(Path(__file__).resolve())
+
+
 class _Service:
     def __init__(self):
         self.calls = []
         self.kwargs = []
         self.model_type = "Libinvent"
         self.config = SamplingConfig(
-            parameters={"model_file": "prior.model", "num_smiles": 1, "unique_molecules": True}
+            parameters={"model_file": _MODEL_FILE, "num_smiles": 1, "unique_molecules": True}
         )
         self.parameters = self.config.parameters
 
@@ -169,7 +173,7 @@ def _service_with_fixed_sample():
     service.model_type = "Reinvent"
     service.config = SamplingConfig(
         parameters={
-            "model_file": "prior.model",
+            "model_file": _MODEL_FILE,
             "num_smiles": 2,
             "unique_molecules": False,
             "randomize_smiles": False,
