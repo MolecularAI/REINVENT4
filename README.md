@@ -143,6 +143,46 @@ Run `reinvent --help` for a full list of options.
 - `info` — normal operation: progress, milestones, results (default).
 
 
+Sampling Server Mode
+--------------------
+
+A sampling server keeps one model loaded and answers requests for new SMILES samples.
+The model is defined by a configuration file similar to the one used as argument for the 
+`reinvent` command, but including a `server` section. 
+`configs/server.toml` is an example. 
+The lists the options in the `server` section depend on the type of server:
+
+* **TCP**: requires option `--host` (default: `localhost`) and `--port` to define the
+  address the `tcp` server binds to (`0` chooses a free port).
+  The request is formulated as JSON string. For servers loading models requiring input 
+  SMILES string (e.g., LibInvent, LinkInvent, Mol2Mol, PepInvent), 
+  the `smiles` element must be used:
+
+  ```json
+  {"smiles": "c1ccccc1[*]", "num_smiles": 10, "seed": 7}
+  ```
+
+  A successful response is 
+  ```json
+  {"status": "success", "molecules": [...]}
+  ```
+
+A sampling server can be started with `run_type = "server"`:
+
+```shell
+reinvent configs/server.toml
+```
+
+Or with the `reinvent_server` command which can start, query, or stop reinvent server processes:
+
+```shell
+reinvent_server --start configs/server.toml
+reinvent_server --status --type <type> [options]
+reinvent_server --stop --type <type> [options]
+```
+
+
+
 Tutorials / `Jupyter` notebooks
 -------------------------------
 

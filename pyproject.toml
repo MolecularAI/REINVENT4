@@ -99,6 +99,7 @@ all = [
 [project.scripts]
 reinvent = "reinvent.Reinvent:main_script"
 reinvent_datapre = "reinvent.datapipeline.preprocess:main_script"
+reinvent_server = "reinvent.servers.control:main_script"
 
 
 [project.urls]

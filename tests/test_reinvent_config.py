@@ -18,6 +18,7 @@ VALID_RUN_TYPES = [
     "transfer_learning",
     "scoring",
     "enumeration",
+    "server",
 ]
 
 

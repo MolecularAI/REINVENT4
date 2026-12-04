@@ -8,7 +8,7 @@ of top-level keys, followed by mode-specific sections.
 
 | Parameter         | Description                                                         |
 |-------------------|---------------------------------------------------------------------|
-| `run_type`        | One of `"sampling"`, `"scoring"`, `"transfer_learning"`, `"staged_learning"`, `"enumeration"`. |
+| `run_type`        | One of `"sampling"`, `"scoring"`, `"transfer_learning"`, `"staged_learning"`, `"enumeration"`, `"server"`. |
 | `device`          | PyTorch device string, e.g. `"cuda:0"` or `"cpu"`.                 |
 | `json_out_config` | If set, write the parsed TOML config out to this JSON file.         |
 | `tb_logdir`       | TensorBoard log directory name (empty string disables logging).     |
@@ -214,6 +214,22 @@ Enumerate molecular variants (e.g. peptides) and score them.
 | `output_csv`               | Output CSV file name (optional).                                     |
 
 The scoring setup lives in a `[scoring]` section; see the **Scoring** section below.
+
+
+---
+
+## Server
+
+Keep the process alive and answer sampling requests. `[parameters]` is the
+same sampling configuration on other run types, but `smiles_file` is not read; each request supplies the
+input SMILES, if needed. `[server]` section selects the transport via the `type` parameter; supported types include:
+
+* **Socket TCP**:
+  | Parameter | Default       | Description                                              |
+  |-----------|---------------|----------------------------------------------------------|
+  | `type`    | `"tcp"`       | Server module in `reinvent.servers`.                     |
+  | `host`    | `"localhost"` | Address the `tcp` server binds.                          |
+  | `port`    | `0`           | Port the `tcp` server binds. `0` chooses a free port.    |
 
 
 ---
