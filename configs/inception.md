@@ -101,7 +101,7 @@ Importance sampling tries to correct for this by reevaluating the sample under t
 $$w_i = \frac{P_\text{current}(x_i)}{P_\text{stored}(x_i)} = \exp\!\Big(\frac{\log P_\text{current}(x_i) - \log P_\text{stored}(x_i)}{T}\Big)$$
 
 Weights are optionally clamped and passed through a softmax for a numerically stable, normalized distribution.
-The entire calculating is just based on the negative log likelihoods, the actual probablities are not known and would lead to numerical instability.
+The entire calculating is just based on the negative log likelihoods, the actual probabilities are not known and would lead to numerical instability.
 
 - **`is_weighted_sampling`** uses these weights to *select* which buffer entries to replay (upweighting molecules the current policy now favors).
 - **`is_weighted_scores`** uses these weights to *rescale* the replayed scores in the loss (`score × w × N`, mean-preserving), applied in the reward/loss step after sampling. This is much more efficient, as just the sampled entries have to be reevaluated against the current agent. But mathematically this diverges from importance sampling a lot.
