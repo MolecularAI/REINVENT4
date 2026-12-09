@@ -9,6 +9,7 @@ class SectionParameters(GlobalConfig):
     model_file: ExistingFilePath
     num_smiles: int = Field(ge=1)
     smiles_file: Optional[ExistingFilePath] = None
+    smiles: Optional[list[str]] = None
     target_smiles_path: str = ""
     sample_strategy: Optional[Literal["multinomial", "beamsearch"]] = "multinomial"
     output_file: str = "samples.csv"

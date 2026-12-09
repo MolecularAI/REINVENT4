@@ -17,7 +17,12 @@ from reinvent.runmodes.samplers.reports import (
     SamplingTBReporter,
     SamplingRemoteReporter,
 )
-from reinvent.utils import get_reporter, read_smiles_csv_file, get_tokens_from_vocabulary
+from reinvent.utils import (
+    get_reporter,
+    read_smiles_csv_file,
+    parse_and_check_input_smiles,
+    get_tokens_from_vocabulary,
+)
 from reinvent.runmodes.setup_sampler import setup_sampler
 from reinvent.models.model_factory.sample_batch import SampleBatch, SmilesState
 from reinvent.chemistry import conversions
@@ -82,22 +87,30 @@ def run_sampling(
     params["batch_size"] = parameters.num_smiles
     sampler, batch_size = setup_sampler(model_type, params, adapter)
 
-    try:
-        smiles_input_filename = parameters.smiles_file
-    except KeyError:
-        smiles_input_filename = None
+    smiles_input_filename = parameters.smiles_file
+    smiles_input = parameters.smiles
+
+    if smiles_input_filename and smiles_input is not None:
+        raise RuntimeError("Provide either parameters.smiles_file or parameters.smiles, not both")
 
     input_smilies = None
     num_input_smilies = 1
 
-    if smiles_input_filename:
+    if smiles_input_filename or smiles_input is not None:
         allowed_tokens = get_tokens_from_vocabulary(adapter.vocabulary)
-        input_smilies = read_smiles_csv_file(smiles_input_filename, 0, allowed_tokens)
+
+        if smiles_input_filename:
+            input_smilies = read_smiles_csv_file(smiles_input_filename, 0, allowed_tokens)
+            source = smiles_input_filename
+        else:
+            input_smilies = parse_and_check_input_smiles(smiles_input, allowed_tokens)
+            source = "parameters.smiles"
 
         if not input_smilies:
-            raise RuntimeError(f"No valid SMILES read from {smiles_input_filename}")
+            raise RuntimeError(f"No valid SMILES from {source}")
 
         num_input_smilies = len(input_smilies)
+        logger.info(f"Using {num_input_smilies} input SMILES from {source}")
 
     num_total_smilies = parameters.num_smiles * num_input_smilies
 

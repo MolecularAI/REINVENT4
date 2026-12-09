@@ -8,6 +8,7 @@ from reinvent.utils.config_parse import (
     has_multiple_attachment_points_to_same_atom,
     find_invalid_tokens,
     validate_tokens,
+    parse_and_check_input_smiles,
 )
 
 # ── has_multiple_attachment_points_to_same_atom ──────────────────────────────
@@ -61,6 +62,36 @@ def test_find_invalid_tokens_ignores_attachment_point_wildcards():
     invalid = find_invalid_tokens("[*]c1ccccc1", allowed)
     # [*] contains *, so it is filtered from the check
     assert not any("*" in t for t in invalid)
+
+
+# ── parse_and_check_input_smiles ──────────────────────────────────────────────
+
+
+def test_parse_and_check_input_smiles_strips_and_drops_blank():
+    allowed_tokens = ({"C", "c", "O", "1"}, set())
+    assert parse_and_check_input_smiles(["  CCO  ", "", "   "], allowed_tokens) == ["CCO"]
+
+
+def test_parse_and_check_input_smiles_replaces_dot_when_pipe_is_allowed():
+    allowed_tokens = ({"C", "O", "|"}, set())
+    assert parse_and_check_input_smiles(["CC.O"], allowed_tokens) == ["CC|O"]
+
+
+def test_parse_and_check_input_smiles_keeps_dot_when_pipe_is_not_allowed():
+    allowed_tokens = ({"C", "O", "."}, set())
+    assert parse_and_check_input_smiles(["CC.O"], allowed_tokens) == ["CC.O"]
+
+
+def test_parse_and_check_input_smiles_raises_for_unknown_token():
+    allowed_tokens = ({"C"}, set())
+    with pytest.raises(ValueError, match="not supported"):
+        parse_and_check_input_smiles(["CO"], allowed_tokens)
+
+
+def test_parse_and_check_input_smiles_skips_blank_and_comment_rows():
+    allowed_tokens = ({"C", "O"}, set())
+    rows = [["# comment"], ["CCO"], ["", ""], ["  CO  "]]
+    assert parse_and_check_input_smiles(rows, allowed_tokens, columns=0) == ["CCO", "CO"]
 
 
 # ── validate_tokens ───────────────────────────────────────────────────────────
