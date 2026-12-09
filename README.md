@@ -205,7 +205,7 @@ The REINVENT project uses the `pytest` framework for its tests.  Before you run
 them you first have to create a configuration file for the tests.
 
 In the project directory, create a `config.json` file in the `configs/` directory.
-You can use the example config `example.config.json` as a base.  Make sure that
+You can use the example config `tests/example_config.json` as a base.  Make sure that
 you set `MAIN_TEST_PATH` to a non-existent directory.  That is where temporary
 files will be written during the tests.  If it is set to an existing directory,
 that directory will be removed once the tests have finished.

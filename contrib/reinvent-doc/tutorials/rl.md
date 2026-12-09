@@ -16,7 +16,6 @@ See [Core Concepts](../core_concept/README.md) for background on priors, agents,
 | `agent_file` | Starting model for the agent — typically the same as the prior, or a TL checkpoint |
 | `summary_csv_prefix` | Prefix for output CSV files (one per stage) |
 | `batch_size` | SMILES sampled per epoch; larger batches give more stable gradients |
-| `unique_sequences` | Discard duplicate raw sequences within a batch |
 | `randomize_smiles` | Shuffle atom order in input SMILES; improves diversity |
 
 ### `[learning_strategy]`
@@ -78,7 +77,6 @@ agent_file = "priors/reinvent.prior"   # or a TL checkpoint
 summary_csv_prefix = "rl_run"
 batch_size = 64
 randomize_smiles = true
-unique_sequences = true
 
 [learning_strategy]
 type = "dap"

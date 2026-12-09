@@ -12,7 +12,6 @@ of top-level keys, followed by mode-specific sections.
 | `device`          | PyTorch device string, e.g. `"cuda:0"` or `"cpu"`.                 |
 | `json_out_config` | If set, write the parsed TOML config out to this JSON file.         |
 | `tb_logdir`       | TensorBoard log directory name (empty string disables logging).     |
-| `use_cuda`        | *Deprecated.* Use `device` instead.                                 |
 
 
 ---
@@ -131,7 +130,6 @@ multi-stage RL run.  Stages are defined as a TOML list of tables `[[stage]]`.
 | `use_checkpoint`     | `false`         | If `true`, load the diversity filter state from `agent_file` when it is a checkpoint.                         |
 | `purge_memories`     | `true`          | If `true`, reset all diversity filter memories after each stage.                                               |
 | `batch_size`         | `100`           | Number of molecules generated per RL step.                                                                     |
-| `unique_sequences`   | `false`         | If `true`, deduplicate raw token sequences in each step (backward-compatibility option).                       |
 | `randomize_smiles`   | `true`          | If `true`, randomize atom order in input SMILES.                                                               |
 | `isomeric_smiles`    | `false`         | If `true`, generate isomeric SMILES (transformer models always use isomeric SMILES).                           |
 | `sample_strategy`    | `"multinomial"` | Transformer models only: `"multinomial"` or `"beamsearch"`.                                                    |

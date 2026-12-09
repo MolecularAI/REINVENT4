@@ -54,8 +54,6 @@ agent_file = "priors/reinvent.prior"
 
 batch_size = 64          # network
 
-unique_sequences = true  # if true remove all duplicates raw sequences in each step
-                         # only here for backward compatibility
 randomize_smiles = true  # if true shuffle atoms in SMILES randomly
 
 tb_isim = false  # track iSIM similarity in TensorBoard

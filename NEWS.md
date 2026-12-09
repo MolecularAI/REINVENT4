@@ -23,6 +23,9 @@ For details see CHANGELOG.md.
   CSV header stability, stereochemistry in diversity filter, checkpoint backward compatibility
 * Migration note: deprecated config parameters `use_cuda` and `unique_sequences` have been
   removed; configs still using them will fail validation on startup
+* Migration note: `min_steps` (default 50) must now be strictly less than `max_steps`; a
+  stage where `max_steps` is at or below the default `min_steps` will fail with a clear
+  validation error — lower `min_steps` or raise `max_steps` to fix it
 
 
 New in REINVENT 4.8

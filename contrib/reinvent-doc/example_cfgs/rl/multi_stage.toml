@@ -8,7 +8,6 @@ agent_file = "prior/reinvent.prior"   # or a TL checkpoint, e.g. output/tl_reinv
 summary_csv_prefix = "output/rl_run"
 batch_size = 64
 randomize_smiles = true
-unique_sequences = true
 
 [learning_strategy]
 type = "dap"
