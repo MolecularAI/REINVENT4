@@ -158,8 +158,9 @@ def main(args: Any):
             f"with frequency {val_config.responder['frequency']}"
         )
 
+    results = None
     try:
-        runner(
+        results =runner(
             input_config=extract_sections(input_config),
             device=actual_device,
             tb_logdir=tb_logdir,
@@ -174,6 +175,7 @@ def main(args: Any):
     logger.info(
         f"Finished {version.__progname__} on {datetime.datetime.now().strftime('%Y-%m-%d')}"
     )
+    return results
 
 
 def main_script():

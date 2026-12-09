@@ -12,7 +12,7 @@ class SectionParameters(GlobalConfig):
     smiles: Optional[list[str]] = None
     target_smiles_path: str = ""
     sample_strategy: Optional[Literal["multinomial", "beamsearch"]] = "multinomial"
-    output_file: str = "samples.csv"
+    output_file: Optional[str] = "samples.csv"
     target_nll_file: str = "target_nll.csv"
     unique_molecules: bool = True
     randomize_smiles: bool = True

@@ -54,8 +54,11 @@ FRAGMENT_GENERATORS = [
 
 def run_sampling(
     input_config: dict, device, tb_logdir: str, write_config: str = None, *args, **kwargs
-):
-    """Sampling run setup"""
+) -> list[dict]:
+    """Sampling run setup
+
+    :returns: one dict per sampled molecule, with keys from ``HEADERS`` for the model type
+    """
 
     logger.info("Starting Sampling")
 
@@ -79,7 +82,10 @@ def run_sampling(
         parameters.isomeric_smiles = True
 
     logger.info(f"Using generator {model_type}")
-    logger.info(f"Writing sampled SMILES to CSV file {smiles_output_filename}")
+    if smiles_output_filename:
+        logger.info(f"Writing sampled SMILES to CSV file {smiles_output_filename}")
+    else:
+        logger.info("No output file specified")
 
     # number of smiles to be generated for each input; consistent with batch_size parameter as used in RL
     # different from batch size used in dataloader which affect cuda memory
@@ -191,8 +197,14 @@ def run_sampling(
                 with open(parameters.target_nll_file, "w") as fh:
                     write_csv(fh, HEADERS[model_type], zip(input, target, tanimoto, nlls))
 
-    with open(smiles_output_filename, "w") as fh:
-        write_csv(fh, HEADERS[model_type], records)
+    headers = HEADERS[model_type]
+    sampled_rows = [dict(zip(headers, row)) for row in records]
+
+    if smiles_output_filename:
+        with open(smiles_output_filename, "w") as fh:
+            write_csv(fh, headers, (tuple(row[name] for name in headers) for row in sampled_rows))
+
+    return sampled_rows
 
 
 def filter_valid(sampled: SampleBatch) -> SampleBatch:
