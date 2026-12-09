@@ -1,9 +1,10 @@
 """Light TCP server for one REINVENT run per request.
 
-The request JSON is passed to ``reinvent.Reinvent.main`` on stdin. The only
-change to that JSON is ``parameters.output_file = None`` when the request does
-not already define ``output_file``. ``config_format`` is ``"json"`` on the
-arguments object, because stdin has no file extension.
+The request JSON is passed to ``reinvent.Reinvent.main`` on stdin. For
+``run_type`` ``sampling``, ``parameters.output_file`` is set to ``None`` when
+the request does not already define ``output_file``. Other run types are
+forwarded unchanged. ``config_format`` is ``"json"`` on the arguments object,
+because stdin has no file extension.
 """
 
 from __future__ import annotations
@@ -142,9 +143,11 @@ def run_request(request: dict) -> Any:
 
 
 def _with_output_file(request: dict) -> dict:
-    """Copy ``request`` and set ``parameters.output_file`` when it is absent."""
+    """Copy ``request`` and, for sampling, set ``parameters.output_file`` when it is absent."""
 
     configuration = copy.deepcopy(request)
+    if configuration.get("run_type") != "sampling":
+        return configuration
     if "output_file" in configuration:
         return configuration
 

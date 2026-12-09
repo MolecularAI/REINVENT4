@@ -13,7 +13,10 @@ from reinvent.server.__main__ import parse_arguments
 
 
 def test_with_output_file_sets_null_when_absent():
-    request = {"parameters": {"num_smiles": 2, "model_file": "model.prior"}}
+    request = {
+        "run_type": "sampling",
+        "parameters": {"num_smiles": 2, "model_file": "model.prior"},
+    }
 
     configuration = server._with_output_file(request)
 
@@ -22,7 +25,10 @@ def test_with_output_file_sets_null_when_absent():
 
 
 def test_with_output_file_keeps_a_configured_path():
-    request = {"parameters": {"output_file": "kept.csv", "num_smiles": 4}}
+    request = {
+        "run_type": "sampling",
+        "parameters": {"output_file": "kept.csv", "num_smiles": 4},
+    }
 
     configuration = server._with_output_file(request)
 
@@ -30,11 +36,23 @@ def test_with_output_file_keeps_a_configured_path():
 
 
 def test_with_output_file_keeps_an_explicit_null():
-    request = {"parameters": {"output_file": None}}
+    request = {"run_type": "sampling", "parameters": {"output_file": None}}
 
     configuration = server._with_output_file(request)
 
     assert configuration["parameters"]["output_file"] is None
+
+
+def test_with_output_file_leaves_other_run_types_unchanged():
+    request = {
+        "run_type": "scoring",
+        "parameters": {"smiles_file": "molecules.smi"},
+    }
+
+    configuration = server._with_output_file(request)
+
+    assert "output_file" not in configuration["parameters"]
+    assert configuration["parameters"] == request["parameters"]
 
 
 def test_status_reports_a_closed_port():
