@@ -118,13 +118,13 @@ def read_smiles_csv_file(
         if header:
             csvfile.readline()
 
-        reader = csv.reader(csvfile, delimiter=delimiter)
         return parse_and_check_input_smiles(
-            reader,
+            csvfile,
             allowed_tokens,
             columns=columns,
             actions=actions,
             remove_duplicates=remove_duplicates,
+            delimiter=delimiter,
         )
 
 
@@ -134,27 +134,28 @@ def parse_and_check_input_smiles(
     columns: Union[int, slice] = 0,
     actions: List[smiles_func] = None,
     remove_duplicates: bool = False,
+    delimiter: str = "\t",
 ) -> Union[List[str], List[Tuple]]:
-    """Normalize and validate SMILES from strings or rows.
+    """Normalize and validate SMILES from lines of text.
 
-    A string record is one SMILES. A sequence record is a row of fields, and
-    ``columns`` selects the field or slice. Blank records and comments are
-    dropped. Where "|" is an allowed token, "." is rewritten to "|" (LinkInvent
-    warheads).
+    Each record is one line, such as a file line or one string from
+    ``parameters.smiles``. Lines are split on ``delimiter`` and ``columns``
+    selects the field or slice. Blank lines and comments are dropped. Where
+    "|" is an allowed token, "." is rewritten to "|" (LinkInvent warheads).
 
-    :param records: SMILES strings, or rows as produced by a reader
+    :param records: lines of text, such as an open file or a list of strings
     :param allowed_tokens: tokens supported by the model vocabulary
     :param columns: field index, or a slice of fields for a SMILES pair
     :param actions: callables applied to each SMILES before validation
     :param remove_duplicates: whether to drop repeated SMILES
+    :param delimiter: field delimiter, must be a single character
     :returns: checked SMILES, or tuples when ``columns`` is a slice
     """
 
     smilies = []
     frontier = set()
 
-    for record in records:
-        row = [record] if isinstance(record, str) else record
+    for row in csv.reader(records, delimiter=delimiter):
         stripped_row = "".join(row).strip()
 
         if not stripped_row or stripped_row.startswith("#"):

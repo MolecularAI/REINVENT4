@@ -90,8 +90,13 @@ def test_parse_and_check_input_smiles_raises_for_unknown_token():
 
 def test_parse_and_check_input_smiles_skips_blank_and_comment_rows():
     allowed_tokens = ({"C", "O"}, set())
-    rows = [["# comment"], ["CCO"], ["", ""], ["  CO  "]]
-    assert parse_and_check_input_smiles(rows, allowed_tokens, columns=0) == ["CCO", "CO"]
+    lines = ["# comment", "CCO", "\t", "  CO  "]
+    assert parse_and_check_input_smiles(lines, allowed_tokens, columns=0) == ["CCO", "CO"]
+
+
+def test_parse_and_check_input_smiles_keeps_first_tab_field():
+    allowed_tokens = ({"C", "O"}, set())
+    assert parse_and_check_input_smiles(["CCO\t0.5", "CO\tname"], allowed_tokens) == ["CCO", "CO"]
 
 
 # ── validate_tokens ───────────────────────────────────────────────────────────

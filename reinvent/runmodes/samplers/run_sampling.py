@@ -109,7 +109,7 @@ def run_sampling(
             input_smilies = read_smiles_csv_file(smiles_input_filename, 0, allowed_tokens)
             source = smiles_input_filename
         else:
-            input_smilies = parse_and_check_input_smiles(smiles_input, allowed_tokens)
+            input_smilies = parse_and_check_input_smiles(smiles_input, allowed_tokens, columns=0)
             source = "parameters.smiles"
 
         if not input_smilies:
