@@ -19,17 +19,18 @@ of top-level keys, followed by mode-specific sections.
 ## Sampling
 
 Sample SMILES (and their NLLs) from a model.  The generator type is determined
-by the model file; a SMILES seed file is required for LibInvent, LinkInvent,
-Mol2Mol and Pepinvent.
+by the model file.  LibInvent, LinkInvent, Mol2Mol and Pepinvent need seed
+SMILES, supplied as `smiles_file` or as `smiles`.
 
 **Section**: `[parameters]`
 
 | Parameter            | Default          | Description                                                                                        |
 |----------------------|------------------|----------------------------------------------------------------------------------------------------|
 | `model_file`         | required         | Path to the model file to sample from.                                                             |
-| `smiles_file`        | —                | Seed SMILES file. Required for LibInvent, LinkInvent, Mol2Mol and Pepinvent (see notes below).     |
+| `smiles_file`        | —                | Path to a seed SMILES file. Use this or `smiles`, not both. One of them is required for LibInvent, LinkInvent, Mol2Mol and Pepinvent (see notes below). |
+| `smiles`             | —                | Seed SMILES as a list of strings, one line each, in the same format as `smiles_file`. A tab and any following field (for example a name) are ignored. Use this or `smiles_file`, not both. |
 | `num_smiles`         | required         | Number of SMILES to sample. For seed-based models this is the count *per input SMILES*.            |
-| `output_file`        | `"samples.csv"`  | Output CSV file with sampled SMILES and their NLL values.                                          |
+| `output_file`        | `"samples.csv"`  | Output CSV file with sampled SMILES and their NLL values. Set to null to skip writing the file (default for TCP server). |
 | `unique_molecules`   | `true`           | If `true`, deduplicate and canonicalize output SMILES.                                             |
 | `randomize_smiles`   | `true`           | If `true`, randomize atom order in input SMILES before sampling.                                   |
 | `isomeric_smiles`    | `false`          | If `true`, generate isomeric SMILES (transformer models always produce isomeric SMILES).           |
@@ -43,9 +44,11 @@ Mol2Mol and Pepinvent.
 |-----------|------------------------------------------|
 | `smarts`  | List of SMARTS patterns to block.        |
 
-**Seed file format by generator**
+**Seed format by generator**
 
-| Generator  | `smiles_file` format                                          |
+The same line format applies to `smiles_file` and to each string in `smiles`.
+
+| Generator  | Seed format                                                   |
 |------------|---------------------------------------------------------------|
 | Reinvent   | Not required (de-novo generation).                            |
 | LibInvent  | 1 scaffold per line, attachment points marked with `*`.       |
