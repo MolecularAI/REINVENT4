@@ -1,6 +1,7 @@
 """Unit tests for the REINVENT TCP server."""
 
 import json
+import logging
 import socket
 import sys
 import threading
@@ -69,7 +70,8 @@ def test_with_output_file_leaves_other_run_types_unchanged():
     assert configuration["parameters"] == request["parameters"]
 
 
-def test_start_with_port_zero_binds_once():
+def test_start_with_port_zero_binds_once(caplog):
+    caplog.set_level(logging.INFO)
     thread = threading.Thread(
         target=server.start, kwargs={"host": "localhost", "port": 0}, daemon=True
     )
@@ -77,9 +79,11 @@ def test_start_with_port_zero_binds_once():
     deadline = time.time() + 5
     address = None
     while time.time() < deadline:
-        instance = server._server_instance
-        if instance is not None and server.status(instance.server_address)["running"]:
-            address = instance.server_address
+        for record in caplog.records:
+            if record.message.startswith("REINVENT server listening on "):
+                address = record.args
+                break
+        if address is not None and server.status(address)["running"]:
             break
         time.sleep(0.05)
     if address is None:

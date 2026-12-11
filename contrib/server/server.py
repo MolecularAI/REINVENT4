@@ -26,7 +26,6 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 _reinvent_lock = threading.Lock()
-_server_instance = None
 
 
 def start(host: str | tuple[str, int] = "localhost", port: int = 0) -> tuple[str, int]:
@@ -37,21 +36,17 @@ def start(host: str | tuple[str, int] = "localhost", port: int = 0) -> tuple[str
     :returns: the address the server was bound to
     """
 
-    global _server_instance
-
     if isinstance(host, tuple):
         host, port = host
 
     server = socketserver.ThreadingTCPServer((host, port), RequestHandler)
     host, port = server.server_address
-    _server_instance = server
     logger.info("REINVENT server listening on %s:%s", host, port)
     try:
         server.serve_forever(poll_interval=0.1)
     except KeyboardInterrupt:
         server.shutdown()
     finally:
-        _server_instance = None
         server.server_close()
     return host, port
 
