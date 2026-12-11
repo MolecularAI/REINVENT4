@@ -48,7 +48,12 @@ def start(address: tuple[str, int] = ("localhost", 0)) -> tuple[str, int]:
 
 
 def stop(address: tuple[str, int]) -> None:
-    """Ask a running server to shut down."""
+    """Ask a running server to shut down.
+
+    Returns once the shutdown message has been sent, which can be before the
+    server has closed its socket. Callers that need the port free should poll
+    ``status`` until ``running`` is false.
+    """
 
     with socket.create_connection(address, timeout=2.0) as connection:
         connection.sendall(b"shutdown")
