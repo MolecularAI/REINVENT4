@@ -174,7 +174,7 @@ def test_handler_reports_processing_errors(monkeypatch, running_server):
     assert response["status"] == "ERROR"
     assert response["error_code"] == "PROCESSING_ERROR"
     assert response["error_message"] == "sampling failed"
-    assert response["original_request"] == {"parameters": {}}
+    assert "original_request" not in response
 
 
 def test_handler_ignores_an_empty_request(running_server):

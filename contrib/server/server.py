@@ -97,7 +97,6 @@ class RequestHandler(socketserver.StreamRequestHandler):
                     "status": "ERROR",
                     "error_code": "PROCESSING_ERROR",
                     "error_message": str(exc),
-                    "original_request": request,
                 }
             )
             return
