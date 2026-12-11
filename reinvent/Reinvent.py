@@ -160,7 +160,7 @@ def main(args: Any):
 
     results = None
     try:
-        results =runner(
+        results = runner(
             input_config=extract_sections(input_config),
             device=actual_device,
             tb_logdir=tb_logdir,
