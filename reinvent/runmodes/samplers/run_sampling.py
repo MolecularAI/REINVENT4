@@ -17,7 +17,12 @@ from reinvent.runmodes.samplers.reports import (
     SamplingTBReporter,
     SamplingRemoteReporter,
 )
-from reinvent.utils import get_reporter, read_smiles_csv_file, get_tokens_from_vocabulary
+from reinvent.utils import (
+    get_reporter,
+    read_smiles_csv_file,
+    parse_and_check_input_smiles,
+    get_tokens_from_vocabulary,
+)
 from reinvent.runmodes.setup_sampler import setup_sampler
 from reinvent.models.model_factory.sample_batch import SampleBatch, SmilesState
 from reinvent.chemistry import conversions
@@ -49,8 +54,11 @@ FRAGMENT_GENERATORS = [
 
 def run_sampling(
     input_config: dict, device, tb_logdir: str, write_config: str = None, *args, **kwargs
-):
-    """Sampling run setup"""
+) -> list[dict]:
+    """Sampling run setup
+
+    :returns: one dict per sampled molecule, with keys from ``HEADERS`` for the model type
+    """
 
     logger.info("Starting Sampling")
 
@@ -74,7 +82,10 @@ def run_sampling(
         parameters.isomeric_smiles = True
 
     logger.info(f"Using generator {model_type}")
-    logger.info(f"Writing sampled SMILES to CSV file {smiles_output_filename}")
+    if smiles_output_filename:
+        logger.info(f"Writing sampled SMILES to CSV file {smiles_output_filename}")
+    else:
+        logger.info("No output file specified")
 
     # number of smiles to be generated for each input; consistent with batch_size parameter as used in RL
     # different from batch size used in dataloader which affect cuda memory
@@ -82,22 +93,30 @@ def run_sampling(
     params["batch_size"] = parameters.num_smiles
     sampler, batch_size = setup_sampler(model_type, params, adapter)
 
-    try:
-        smiles_input_filename = parameters.smiles_file
-    except KeyError:
-        smiles_input_filename = None
+    smiles_input_filename = parameters.smiles_file
+    smiles_input = parameters.smiles
+
+    if smiles_input_filename and smiles_input is not None:
+        raise RuntimeError("Provide either parameters.smiles_file or parameters.smiles, not both")
 
     input_smilies = None
     num_input_smilies = 1
 
-    if smiles_input_filename:
+    if smiles_input_filename or smiles_input is not None:
         allowed_tokens = get_tokens_from_vocabulary(adapter.vocabulary)
-        input_smilies = read_smiles_csv_file(smiles_input_filename, 0, allowed_tokens)
+
+        if smiles_input_filename:
+            input_smilies = read_smiles_csv_file(smiles_input_filename, 0, allowed_tokens)
+            source = smiles_input_filename
+        else:
+            input_smilies = parse_and_check_input_smiles(smiles_input, allowed_tokens, columns=0)
+            source = "parameters.smiles"
 
         if not input_smilies:
-            raise RuntimeError(f"No valid SMILES read from {smiles_input_filename}")
+            raise RuntimeError(f"No valid SMILES from {source}")
 
         num_input_smilies = len(input_smilies)
+        logger.info(f"Using {num_input_smilies} input SMILES from {source}")
 
     num_total_smilies = parameters.num_smiles * num_input_smilies
 
@@ -178,8 +197,14 @@ def run_sampling(
                 with open(parameters.target_nll_file, "w") as fh:
                     write_csv(fh, HEADERS[model_type], zip(input, target, tanimoto, nlls))
 
-    with open(smiles_output_filename, "w") as fh:
-        write_csv(fh, HEADERS[model_type], records)
+    headers = HEADERS[model_type]
+    sampled_rows = [dict(zip(headers, row)) for row in records]
+
+    if smiles_output_filename:
+        with open(smiles_output_filename, "w") as fh:
+            write_csv(fh, headers, (tuple(row[name] for name in headers) for row in sampled_rows))
+
+    return sampled_rows
 
 
 def filter_valid(sampled: SampleBatch) -> SampleBatch:

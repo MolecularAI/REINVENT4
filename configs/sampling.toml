@@ -10,7 +10,8 @@ json_out_config = "_sampling.json"  # write this TOML to JSON
 [parameters]
 
 # Uncomment one of the comment blocks below.  Each generator needs a model
-# file and possibly a SMILES file with seed structures.
+# file and possibly seed structured from a file (smiles_file) or as a list
+# (smiles)
 
 ## Reinvent: de novo sampling
 model_file = "priors/reinvent.prior"
@@ -18,14 +19,17 @@ model_file = "priors/reinvent.prior"
 ## LibInvent: find R-groups for the given scaffolds
 #model_file = "priors/libinvent.prior"
 #smiles_file = "scaffolds.smi"  # 1 scaffold per line with attachment points
+#smiles = ["[*:0]Cc2ccc1cncc(C[*:1])c1c2", "[*:0]Cc2cnc1cncc(C[*:1])c1c2"]
 
 ## LinkInvent: find a linker/scaffold to link two fragments
 #model_file = "priors/linkinvent.prior"
 #smiles_file = "warheads.smi"  # 2 warheads per line separated with '|'
+#smiles = ["Oc1cncc(*)c1|*c1ccoc1"]
 
 ## Mol2Mol: find molecules similar to the provided molecules
 #model_file = "priors/mol2mol_medium_similarity.prior"
 #smiles_file = "mol2mol.smi"  # 1 compound per line
+#smiles = ["O=S(=O)(c1cccc2cnccc12)N1CCCNCC1	CHEMBL38380", "COc1ccc(CN(CC(=O)NO)S(=O)(=O)c2ccc(OC)cc2)cc1	CHEMBL82783"]
 #sample_strategy = "beamsearch"  # multinomial or beamsearch (deterministic)
 #temperature = 1.0 # temperature in multinomial sampling
 #tb_logdir = "tb_logs"  # name of the TensorBoard logging directory
