@@ -42,12 +42,8 @@ def start(host: str | tuple[str, int] = "localhost", port: int = 0) -> tuple[str
     if isinstance(host, tuple):
         host, port = host
 
-    if port == 0:
-        with socket.socket() as sock:
-            sock.bind((host, 0))
-            port = sock.getsockname()[1]
-
     server = socketserver.ThreadingTCPServer((host, port), RequestHandler)
+    host, port = server.server_address
     _server_instance = server
     logger.info("REINVENT server listening on %s:%s", host, port)
     try:

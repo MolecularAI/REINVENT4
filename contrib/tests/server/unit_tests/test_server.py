@@ -69,6 +69,32 @@ def test_with_output_file_leaves_other_run_types_unchanged():
     assert configuration["parameters"] == request["parameters"]
 
 
+def test_start_with_port_zero_binds_once():
+    thread = threading.Thread(
+        target=server.start, kwargs={"host": "localhost", "port": 0}, daemon=True
+    )
+    thread.start()
+    deadline = time.time() + 5
+    address = None
+    while time.time() < deadline:
+        instance = server._server_instance
+        if instance is not None and server.status(instance.server_address)["running"]:
+            address = instance.server_address
+            break
+        time.sleep(0.05)
+    if address is None:
+        raise RuntimeError("server did not start")
+
+    try:
+        host, port = address
+        assert port != 0
+        assert server.status((host, port))["running"] is True
+    finally:
+        if server.status(address)["running"]:
+            server.stop(address)
+        thread.join(timeout=5)
+
+
 def test_status_reports_a_closed_port():
     with socket.socket() as sock:
         sock.bind(("localhost", 0))
