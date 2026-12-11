@@ -24,6 +24,20 @@ def test_with_output_file_sets_null_when_absent():
     assert "output_file" not in request["parameters"]
 
 
+def test_with_output_file_ignores_a_top_level_output_file():
+    request = {
+        "run_type": "sampling",
+        "output_file": "ignored.csv",
+        "parameters": {"num_smiles": 2},
+    }
+
+    configuration = server._with_output_file(request)
+
+    assert configuration["parameters"]["output_file"] is None
+    assert configuration["output_file"] == "ignored.csv"
+    assert "output_file" not in request["parameters"]
+
+
 def test_with_output_file_keeps_a_configured_path():
     request = {
         "run_type": "sampling",

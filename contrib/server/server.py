@@ -151,8 +151,6 @@ def _with_output_file(request: dict) -> dict:
     configuration = copy.deepcopy(request)
     if configuration.get("run_type") != "sampling":
         return configuration
-    if "output_file" in configuration:
-        return configuration
 
     parameters = configuration.get("parameters")
     if parameters is None:
