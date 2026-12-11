@@ -38,16 +38,39 @@ def _aggregate(
     # here because broadcast returns a view by default.
     weights = np.array(np.broadcast_to(weights.reshape(-1, 1), scores.shape), dtype=np.float32)
     weights[nans] = np.nan
+    all_nans = nans.all(axis=0)
+    have_all_nan_molecules = bool(all_nans.any())
+
+    if have_all_nan_molecules:
+        n_all_nans = int(all_nans.sum())
+
+        if n_all_nans == len(all_nans):
+            msg = (
+                f"All scoring components returned NaN for all {n_all_nans} molecules "
+                "in the batch: check the scoring component setup"
+            )
+            logger.critical(msg)
+            raise RuntimeError(msg)
+
+        logger.warning(
+            f"All scoring components returned NaN for {n_all_nans} of {len(all_nans)} molecules"
+        )
 
     if mode == "sum":
         sum_weights = np.nansum(weights, axis=0)
-        result = np.nansum(scores * (weights / sum_weights), axis=0)
+        safe_sum_weights = np.where(all_nans, 1.0, sum_weights)
+        result = np.nansum(scores * (weights / safe_sum_weights), axis=0)
     elif mode == "prod":
         scores = np.maximum(scores, 1e-8)
         sum_weights = np.maximum(np.nansum(weights, axis=0), 1e-8)
         result = np.nanprod(scores ** (weights / sum_weights), axis=0)
     else:
         raise ValueError(f"Invalid mode '{mode}'")
+
+    if have_all_nan_molecules:
+        result = np.array(result, copy=True)
+        result[all_nans] = np.nan
+
     return result
 
 
