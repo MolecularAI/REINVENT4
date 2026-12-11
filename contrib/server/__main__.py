@@ -1,6 +1,8 @@
-"""Start, stop, or query the REINVENT TCP server.
+"""Start, stop, or query the contributed REINVENT TCP server.
 
-    python -m reinvent.server --server-start --host localhost --port 5000
+Run from the repository root:
+
+    python -m contrib.server --server-start --host localhost --port 5000
 """
 
 import argparse

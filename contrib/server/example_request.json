@@ -1,0 +1,10 @@
+{
+  "run_type": "sampling",
+  "device": "cpu",
+  "parameters": {
+    "model_file": "priors/reinvent.prior",
+    "num_smiles": 2,
+    "unique_molecules": false,
+    "randomize_smiles": false
+  }
+}

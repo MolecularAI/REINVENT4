@@ -1,5 +1,8 @@
 """Light TCP server for one REINVENT run per request.
 
+Contributed code in ``contrib/server``, outside the installed ``reinvent``
+package.
+
 The request JSON is passed to ``reinvent.Reinvent.main`` on stdin. For
 ``run_type`` ``sampling``, ``parameters.output_file`` is set to ``None`` when
 the request does not already define ``output_file``. Other run types are

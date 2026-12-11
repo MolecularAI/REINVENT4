@@ -8,8 +8,8 @@ import time
 
 import pytest
 
-from reinvent.server import server
-from reinvent.server.__main__ import parse_arguments
+from contrib.server import server
+from contrib.server.__main__ import parse_arguments
 
 
 def test_with_output_file_sets_null_when_absent():
@@ -147,14 +147,14 @@ def test_stop_makes_status_report_not_running(running_server):
 
 
 def test_parse_arguments_requires_one_operation(monkeypatch):
-    monkeypatch.setattr(sys, "argv", ["reinvent.server"])
+    monkeypatch.setattr(sys, "argv", ["contrib.server"])
 
     with pytest.raises(SystemExit):
         parse_arguments()
 
 
 def test_parse_arguments_start_defaults_port_to_zero(monkeypatch):
-    monkeypatch.setattr(sys, "argv", ["reinvent.server", "--server-start"])
+    monkeypatch.setattr(sys, "argv", ["contrib.server", "--server-start"])
 
     args = parse_arguments()
 

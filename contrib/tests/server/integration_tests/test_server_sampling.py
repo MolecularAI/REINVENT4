@@ -5,10 +5,14 @@ import os
 import socket
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
-from reinvent.server import server
+from contrib.server import server
+
+_REPO_ROOT = Path(__file__).resolve().parents[4]
+_EXAMPLE_REQUEST = _REPO_ROOT / "contrib" / "server" / "example_request.json"
 
 
 def _free_port() -> int:
@@ -47,30 +51,36 @@ def running_server():
     thread.join(timeout=5)
 
 
+def _example_request(device: str) -> dict:
+    """Load the contributed sampling request and resolve its model path."""
+
+    with _EXAMPLE_REQUEST.open() as handle:
+        request = json.load(handle)
+    model_file = Path(request["parameters"]["model_file"])
+    if not model_file.is_absolute():
+        model_file = _REPO_ROOT / model_file
+    if not model_file.is_file():
+        pytest.skip(f"model file not found: {model_file}")
+    request["parameters"]["model_file"] = str(model_file)
+    request["device"] = device
+    return request
+
+
 @pytest.mark.integration
-def test_server_returns_sampled_molecules(json_config, pytestconfig, tmp_path, running_server):
+def test_server_returns_sampled_molecules(pytestconfig, tmp_path, running_server):
     """A sampling request is run once and its rows are returned without a CSV file."""
 
+    request = _example_request(pytestconfig.getoption("device"))
     previous = os.getcwd()
     os.chdir(tmp_path)
     try:
-        request = {
-            "run_type": "sampling",
-            "device": pytestconfig.getoption("device"),
-            "parameters": {
-                "model_file": json_config["PRIOR_PATH"],
-                "num_smiles": 2,
-                "unique_molecules": False,
-                "randomize_smiles": False,
-            },
-        }
         response = json.loads(_send(running_server, json.dumps(request).encode("utf-8")))
     finally:
         os.chdir(previous)
 
     assert response["status"] == "SUCCESS"
     molecules = response["molecules"]
-    assert len(molecules) == 2
+    assert len(molecules) == request["parameters"]["num_smiles"]
     for molecule in molecules:
         assert set(molecule) == {"SMILES", "SMILES_state", "NLL"}
         assert molecule["SMILES"]
