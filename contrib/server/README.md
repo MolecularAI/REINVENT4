@@ -15,7 +15,7 @@ and one configuration runs at a time.  The response is written only after the
 run finishes, so the connection stays open for the whole job.
 
 > [!WARNING]
-> A long-lasting run may cause the client socket to time out before that
+> A long-lasting run may cause the client socket to time out before a
 > response is sent.
 
 For `run_type` `sampling`, `parameters.output_file` is set to null when the
@@ -31,8 +31,8 @@ python -m contrib.server --server-stop --host localhost --port 5000
 ```
 
 `example_request.json` in this directory is a sampling request.
-`parameters.model_file` is relative to the repository root.  Public prior
-models are listed in the repository README.
+`parameters.model_file` only gives an example of pathname: it's value must
+be adjusted according to the actual location of the model's file.
 
 ```shell
 cat contrib/server/example_request.json | nc localhost 5000

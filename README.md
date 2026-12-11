@@ -167,7 +167,7 @@ To send a request to the running server:
 printf '%s' '{"run_type":"sampling","device":"cpu","parameters":{"model_file":"priors/reinvent.prior","num_smiles":2}}' | nc localhost 5000
 ```
 
-or, with a request saved to file called `request.json`:
+or, with a request saved to a file called `request.json`:
 
 ```shell
 cat request.json | nc localhost 5000
