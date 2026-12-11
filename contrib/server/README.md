@@ -11,7 +11,12 @@ calls `reinvent.Reinvent.main`.  Run it from the repository root.
 
 Each connection sends one JSON document with the same keys as a TOML run
 file and receives one JSON response.  Connections are accepted concurrently,
-and one configuration runs at a time.
+and one configuration runs at a time.  The response is written only after the
+run finishes, so the connection stays open for the whole job.
+
+> [!WARNING]
+> A long-lasting run may cause the client socket to time out before that
+> response is sent.
 
 For `run_type` `sampling`, `parameters.output_file` is set to null when the
 request omits it.  The sampled molecules are then returned on the socket and

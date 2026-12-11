@@ -3,11 +3,13 @@
 Contributed code in ``contrib/server``, outside the installed ``reinvent``
 package.
 
-The request JSON is passed to ``reinvent.Reinvent.main`` on stdin. For
-``run_type`` ``sampling``, ``parameters.output_file`` is set to ``None`` when
-the request does not already define ``output_file``. Other run types are
-forwarded unchanged. ``config_format`` is ``"json"`` on the arguments object,
-because stdin has no file extension.
+The request JSON is passed to ``reinvent.Reinvent.main`` on stdin. The
+response is written only after that call returns, so the connection stays
+open for the whole run. A long lasting job can outlast a
+client socket timeout. For ``run_type`` ``sampling``, ``parameters.output_file``
+is set to ``None`` when the request does not already define ``output_file``.
+Other run types are forwarded unchanged. ``config_format`` is ``"json"`` on
+the arguments object, because stdin has no file extension.
 """
 
 from __future__ import annotations
