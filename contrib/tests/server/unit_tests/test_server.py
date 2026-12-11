@@ -73,7 +73,7 @@ def test_with_output_file_leaves_other_run_types_unchanged():
 def test_start_with_port_zero_binds_once(caplog):
     caplog.set_level(logging.INFO)
     thread = threading.Thread(
-        target=server.start, kwargs={"host": "localhost", "port": 0}, daemon=True
+        target=server.start, args=(("localhost", 0),), daemon=True
     )
     thread.start()
     deadline = time.time() + 5

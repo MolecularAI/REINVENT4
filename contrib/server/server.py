@@ -28,18 +28,14 @@ logger = logging.getLogger(__name__)
 _reinvent_lock = threading.Lock()
 
 
-def start(host: str | tuple[str, int] = "localhost", port: int = 0) -> tuple[str, int]:
+def start(address: tuple[str, int] = ("localhost", 0)) -> tuple[str, int]:
     """Run the server until it is stopped.
 
-    :param host: hostname, or an ``(host, port)`` address
-    :param port: port number; ``0`` selects a free port. Ignored when ``host`` is an address
+    :param address: ``(host, port)`` to bind; port ``0`` selects a free port
     :returns: the address the server was bound to
     """
 
-    if isinstance(host, tuple):
-        host, port = host
-
-    server = socketserver.ThreadingTCPServer((host, port), RequestHandler)
+    server = socketserver.ThreadingTCPServer(address, RequestHandler)
     host, port = server.server_address
     logger.info("REINVENT server listening on %s:%s", host, port)
     try:
