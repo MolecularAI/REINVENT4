@@ -44,7 +44,7 @@ Tests
 The tests live in `contrib/tests/server`.  Run them from the repository root:
 
 ```shell
-pytest contrib/tests/server --device cpu
+python -m pytest contrib/tests/server --device cpu
 ```
 
 The unit tests need no model file.  The integration test loads
