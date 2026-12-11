@@ -101,7 +101,10 @@ class RequestHandler(socketserver.StreamRequestHandler):
             )
             return
 
-        self._write({"status": "SUCCESS", "molecules": results})
+        response = {"status": "SUCCESS"}
+        if results is not None:
+            response["molecules"] = results
+        self._write(response)
 
     def _write(self, payload: dict) -> None:
         self.wfile.write(json.dumps(payload).encode("utf-8") + b"\n")

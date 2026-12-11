@@ -156,6 +156,14 @@ def test_handler_returns_molecules(monkeypatch, running_server):
     }
 
 
+def test_handler_omits_molecules_when_the_run_returns_none(monkeypatch, running_server):
+    monkeypatch.setattr(server, "run_request", lambda request: None)
+
+    response = json.loads(_send(running_server, b'{"run_type": "staged_learning"}'))
+
+    assert response == {"status": "SUCCESS"}
+
+
 def test_handler_rejects_invalid_json(running_server):
     response = json.loads(_send(running_server, b"{"))
 

@@ -33,9 +33,9 @@ models are listed in the repository README.
 cat contrib/server/example_request.json | nc localhost 5000
 ```
 
-A successful response has `"status": "SUCCESS"` and a `molecules` list.  A
-failed response has `"status": "ERROR"`, plus `error_code` and
-`error_message`.
+A successful sampling response has `"status": "SUCCESS"` and a `molecules`
+list.  Other run types return `"status": "SUCCESS"` only.  A failed response
+has `"status": "ERROR"`, plus `error_code` and `error_message`.
 
 
 Tests
