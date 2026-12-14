@@ -439,3 +439,33 @@ def test_metadata_passing(use_pumas):
     assert metadata_values == metadata_res_values
     assert metadata_names == metadata_res_names
     assert_array_almost_equal(geo_results.total_scores, expected_result_geo_mean)
+
+
+def test_fragment_scorer_cache_and_masks_across_batches(mocker):
+    scorer = Scorer(
+        {
+            "type": "arithmetic_mean",
+            "use_pumas": False,
+            "component": [{"FragmentMolecularWeight": {"endpoint": [{"name": "Fragment MW"}]}}],
+        }
+    )
+    component = scorer.components.scorers[0]
+    names, function, transforms, weights, loss_modulation = component.params
+    counted_function = mocker.Mock(spec=function, wraps=function)
+    component.params = names, counted_function, transforms, weights, loss_modulation
+    full_smiles = ["CCON", "CCOO"]
+    fragments = ["[*]CCO", "[*]CCO"]
+
+    # Distinct full molecules sharing a fragment must retain separate mask state.
+    first = scorer(full_smiles, np.array([True, False]), np.array([True, True]), fragments)
+    np.testing.assert_allclose(first.total_scores, [46.069, 0.0])
+    assert set(component.cache) == {"CCON"}
+
+    # A previously masked molecule is evaluated when it becomes valid; then both are cached.
+    second = scorer(full_smiles, np.array([True, True]), np.array([True, True]), fragments)
+    np.testing.assert_allclose(second.total_scores, [46.069, 46.069])
+    third = scorer(
+        full_smiles[::-1], np.array([True, True]), np.array([True, True]), fragments[::-1]
+    )
+    np.testing.assert_allclose(third.total_scores, [46.069, 46.069])
+    assert counted_function.call_args_list == [mocker.call(["[*]CCO"]), mocker.call(["[*]CCO"])]

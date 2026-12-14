@@ -218,3 +218,102 @@ def test_fetch_metadata_returns_none_for_missing_smiles():
     metadata = smiles_associated.fetch_metadata(["A", "X", "B"])
 
     assert metadata == {"prop": ["a", None, "b"]}
+
+
+def test_fragment_scores_reuse_full_molecule_cache(mocker):
+    scorer = mocker.Mock(spec=scoring_function, side_effect=scoring_function)
+    fragments = ["CCO", "CCO"]
+    full_smiles = ["CCON", "CCOO"]
+    mask = np.array([True, True])
+    cache = {}
+
+    compute_component_scores(fragments, scorer, cache, mask, index_smiles=full_smiles)
+    results = compute_component_scores(
+        fragments[::-1], scorer, cache, mask, index_smiles=full_smiles[::-1]
+    )
+
+    scorer.assert_called_once_with(fragments)
+    assert set(cache) == set(full_smiles)
+    np.testing.assert_allclose(results.fetch_scores(full_smiles), [[46.069], [46.069]])
+
+
+def test_fragment_cache_does_not_confuse_fragment_with_full_molecule(mocker):
+    scorer = mocker.Mock(spec=scoring_function, side_effect=scoring_function)
+    cache = {"CCO": SmilesResult(score=(123.0,))}
+
+    results = compute_component_scores(
+        ["CCO"], scorer, cache, np.array([True]), index_smiles=["CCON"]
+    )
+
+    scorer.assert_called_once_with(["CCO"])
+    np.testing.assert_allclose(results.fetch_scores(["CCON"]), [[46.069]])
+    assert cache["CCO"].score == (123.0,)
+
+
+@pytest.mark.parametrize("use_cache", [True, False])
+@pytest.mark.parametrize("pre_cached", [True, False])
+def test_shared_fragment_mask_is_associated_with_full_molecule(use_cache, pre_cached, mocker):
+    scorer = mocker.Mock(spec=scoring_function, side_effect=scoring_function)
+    cache = {"CCON": SmilesResult(score=(46.069,))} if pre_cached else {}
+    if not use_cache:
+        cache = None
+
+    results = compute_component_scores(
+        ["CCO", "CCO"], scorer, cache, np.array([True, False]), index_smiles=["CCON", "CCOO"]
+    )
+
+    np.testing.assert_allclose(results.fetch_scores(["CCON", "CCOO"]), [[46.069], [0.0]])
+    assert "CCOO" not in (cache or {})
+    if use_cache and pre_cached:
+        scorer.assert_not_called()
+    else:
+        scorer.assert_called_once_with(["CCO"])
+
+
+@pytest.mark.parametrize("pre_cached", [True, False])
+def test_duplicate_full_molecule_keeps_unmasked_fragment_score(pre_cached, mocker):
+    scorer = mocker.Mock(spec=scoring_function, side_effect=scoring_function)
+    cache = {"CCON": SmilesResult(score=(46.069,))} if pre_cached else {}
+
+    results = compute_component_scores(
+        ["CCO", "CCO"], scorer, cache, np.array([True, False]), index_smiles=["CCON", "CCON"]
+    )
+
+    np.testing.assert_allclose(results.fetch_scores(["CCON", "CCON"]), [[46.069], [46.069]])
+
+
+def test_fragment_cache_preserves_multiple_endpoints_and_metadata(mocker):
+    scorer = mocker.Mock(
+        number_of_endpoints=2,
+        metadata_keys=("source",),
+        return_value=ComponentResults(
+            scores=[np.array([1.0, np.nan]), np.array([2.0, 3.0])],
+            metadata={"source": ["first", "second"]},
+        ),
+    )
+    full_smiles = ["CCON", "CCOO"]
+    cache = {}
+    mask = np.array([True, True])
+    compute_component_scores(["CCO", "CCO"], scorer, cache, mask, index_smiles=full_smiles)
+    results = compute_component_scores(
+        ["CCO", "CCO"], scorer, cache, mask, index_smiles=full_smiles[::-1]
+    )
+
+    scorer.assert_called_once()
+    np.testing.assert_allclose(
+        results.fetch_scores(full_smiles[::-1]), [[np.nan, 3.0], [1.0, 2.0]], equal_nan=True
+    )
+    assert results.fetch_metadata(full_smiles[::-1]) == {"source": ["second", "first"]}
+
+
+@pytest.mark.parametrize("fragments, full_smiles", [([], []), (["CCO", "CCO"], ["CCON", "CCOO"])])
+def test_fragment_scores_empty_or_all_masked(fragments, full_smiles, mocker):
+    scorer = mocker.Mock(number_of_endpoints=2, metadata_keys=())
+    cache = {}
+    results = compute_component_scores(
+        fragments, scorer, cache, np.zeros(len(fragments), dtype=bool), index_smiles=full_smiles
+    )
+
+    scorer.assert_not_called()
+    assert cache == {}
+    assert results.fetch_scores(full_smiles) == [(0.0, 0.0)] * len(full_smiles)
