@@ -143,6 +143,46 @@ Run `reinvent --help` for a full list of options.
 - `info` — normal operation: progress, milestones, results (default).
 
 
+TCP server
+----------
+
+A TCP server in `contrib/server` keeps one process alive so repeated calls
+skip the lengthy importing of large packages.  It ships with the repository,
+outside the installed `reinvent` package, and calls `reinvent.Reinvent.main`.
+Run it from the repository root.
+
+Each connection sends one JSON configuration, the same keys as a TOML run
+file, and receives one JSON response.  Connections are accepted concurrently,
+and one configuration runs at a time.
+
+To start a server:
+
+```shell
+python -m contrib.server --server-start --host localhost --port 5000
+```
+
+To send a request to the running server:
+
+```shell
+printf '%s' '{"run_type":"sampling","device":"cpu","parameters":{"model_file":"priors/reinvent.prior","num_smiles":2}}' | nc localhost 5000
+```
+
+or, with a request saved to a file called `request.json`:
+
+```shell
+cat request.json | nc localhost 5000
+```
+
+The response looks like this:
+
+```json
+{"status": "SUCCESS", "molecules": [{"SMILES": "CCO", "SMILES_state": 1, "NLL": 1.25}]}
+```
+
+On failure the response has `"status": "ERROR"`, plus `error_code` and
+`error_message`. 
+
+
 Tutorials / `Jupyter` notebooks
 -------------------------------
 

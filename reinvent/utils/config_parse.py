@@ -3,7 +3,7 @@
 FIXME: about everything
 """
 
-__all__ = ["read_smiles_csv_file", "read_config", "write_json"]
+__all__ = ["read_smiles_csv_file", "parse_and_check_input_smiles", "read_config", "write_json"]
 import sys
 import io
 import tomllib
@@ -114,59 +114,91 @@ def read_smiles_csv_file(
     :returns: a list of SMILES or a list of a tuple of SMILES
     """
 
-    smilies = []
-    frontier = set()
-
     with open(filename, "r") as csvfile:
         if header:
             csvfile.readline()
 
-        reader = csv.reader(csvfile, delimiter=delimiter)
+        return parse_and_check_input_smiles(
+            csvfile,
+            allowed_tokens,
+            columns=columns,
+            actions=actions,
+            remove_duplicates=remove_duplicates,
+            delimiter=delimiter,
+        )
 
-        for row in reader:
-            stripped_row = "".join(row).strip()
 
-            if not stripped_row or stripped_row.startswith("#"):
+def parse_and_check_input_smiles(
+    records,
+    allowed_tokens: tuple[set],
+    columns: Union[int, slice] = 0,
+    actions: List[smiles_func] = None,
+    remove_duplicates: bool = False,
+    delimiter: str = "\t",
+) -> Union[List[str], List[Tuple]]:
+    """Normalize and validate SMILES from lines of text.
+
+    Each record is one line, such as a file line or one string from
+    ``parameters.smiles``. Lines are split on ``delimiter`` and ``columns``
+    selects the field or slice. Blank lines and comments are dropped. Where
+    "|" is an allowed token, "." is rewritten to "|" (LinkInvent warheads).
+
+    :param records: lines of text, such as an open file or a list of strings
+    :param allowed_tokens: tokens supported by the model vocabulary
+    :param columns: field index, or a slice of fields for a SMILES pair
+    :param actions: callables applied to each SMILES before validation
+    :param remove_duplicates: whether to drop repeated SMILES
+    :param delimiter: field delimiter, must be a single character
+    :returns: checked SMILES, or tuples when ``columns`` is a slice
+    """
+
+    smilies = []
+    frontier = set()
+
+    for row in csv.reader(records, delimiter=delimiter):
+        stripped_row = "".join(row).strip()
+
+        if not stripped_row or stripped_row.startswith("#"):
+            continue
+
+        if isinstance(columns, int):  # RL, sampling, TL (Reinvent, Mol2Mol)
+            smiles = row[columns].strip()
+
+            if actions:
+                for action in actions:
+                    if callable(action) and smiles:
+                        smiles = action(smiles)
+
+            if not smiles:
                 continue
 
-            if isinstance(columns, int):  # RL, sampling, TL (Reinvent, Mol2Mol)
-                smiles = row[columns].strip()
+            # Linkinvent "warheads" (R-groups); only where "|" is a valid token
+            if "|" in allowed_tokens[0] or "|" in allowed_tokens[1]:
+                smiles = smiles.replace(".", "|")
+            validate_tokens(smiles, allowed_tokens)
+        else:  # TL (Lib/Linkinvent)
+            smiles_pair = [smiles.strip() for smiles in row[columns]]
 
-                if actions:
-                    for action in actions:
-                        if callable(action) and smiles:
-                            smiles = action(smiles)
+            # FIXME: hard input check for libinvent / linkinvent
+            #        for unsupported scaffolds containing multiple
+            #        attachment points to the same atoms.
 
-                if not smiles:
-                    continue
+            # Libinvent: scaffold/linker, R-groups
+            check_separator(smiles_pair, 1, 0)
 
-                # Linkinvent "warheads" (R-groups); only where "|" is a valid token
-                if "|" in allowed_tokens[0] or "|" in allowed_tokens[1]:
-                    smiles = smiles.replace(".", "|")
-                validate_tokens(smiles, allowed_tokens)
-            else:  # TL (Lib/Linkinvent)
-                smiles_pair = [smiles.strip() for smiles in row[columns]]
+            # Linkinvent: R-groups, linker/scaffold
+            check_separator(smiles_pair, 0, 1)
 
-                # FIXME: hard input check for libinvent / linkinvent
-                #        for unsupported scaffolds containing multiple
-                #        attachment points to the same atoms.
+            smiles = smiles_pair
+            validate_tokens(smiles, allowed_tokens, True)
 
-                # Libinvent: scaffold/linker, R-groups
-                check_separator(smiles_pair, 1, 0)
+        if smiles:  # SMILES transformation may fail
+            if isinstance(smiles, list):
+                smiles = tuple(smiles)
 
-                # Linkinvent: R-groups, linker/scaffold
-                check_separator(smiles_pair, 0, 1)
-
-                smiles = smiles_pair
-                validate_tokens(smiles, allowed_tokens, True)
-
-            if smiles:  # SMILES transformation may fail
-                if isinstance(smiles, list):
-                    smiles = tuple(smiles)
-
-                if (not remove_duplicates) or (not smiles in frontier):
-                    smilies.append(smiles)
-                    frontier.add(smiles)
+            if (not remove_duplicates) or (not smiles in frontier):
+                smilies.append(smiles)
+                frontier.add(smiles)
 
     return smilies
 
