@@ -54,10 +54,12 @@ def compute_component_scores(
     smilies_to_score_indices, masked_scores_indices, cache_hits_indices = [], [], []
 
     use_cache = cache is not None  # some components need the cache to be turned off
+    # Scores and cache entries belong to full molecules, even when scoring fragments.
+    result_smiles = index_smiles if index_smiles is not None else smilies
 
     for idx, (filter_flag, smiles) in enumerate(zip(filter_mask, smilies)):
         if filter_flag:
-            if use_cache and smiles in cache.keys():
+            if use_cache and result_smiles[idx] in cache:
                 cache_hits.append(smiles)
                 cache_hits_indices.append(idx)
             else:
@@ -67,12 +69,15 @@ def compute_component_scores(
             smiles_with_masked_scores.append(smiles)
             masked_scores_indices.append(idx)
 
-    # we need different behaviour for duplicates and invalids - duplicates should not overwrite the scores
-    # in ComponentResults. Therefore, we should always keep the scored version of smilies if it occurs with & without the filter variable
+    # Keep the unmasked result for true duplicates. Distinct full molecules sharing
+    # a fragment must retain their own masked result.
     smiles_with_masked_scores_filtered = []
     masked_scores_indices_filtered = []
+    unmasked_result_smiles = {
+        result_smiles[i] for i in smilies_to_score_indices + cache_hits_indices
+    }
     for smiles, idx in zip(smiles_with_masked_scores, masked_scores_indices):
-        if smiles not in smilies_to_score + cache_hits:
+        if result_smiles[idx] not in unmasked_result_smiles:
             smiles_with_masked_scores_filtered.append(smiles)
             masked_scores_indices_filtered.append(idx)
     smiles_with_masked_scores = smiles_with_masked_scores_filtered
