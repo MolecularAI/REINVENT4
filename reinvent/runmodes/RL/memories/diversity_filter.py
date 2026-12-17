@@ -99,6 +99,32 @@ class DiversityFilter(ABC):
         """
         return np.ones_like(scores)
 
+    def _select_active(
+        self,
+        scores: np.ndarray,
+        smilies: list[str],
+        mask: np.ndarray,
+    ) -> list[int]:
+        """Select entries for filtering and update per-filter SMILES state.
+
+        The default policy zeroes previously seen SMILES and selects unseen valid
+        SMILES whose scores meet ``minscore``. Subclasses may override this for
+        different filter semantics.
+
+        :param scores: array of precomputed scores, modified in place
+        :param smilies: SMILES strings corresponding to ``scores``
+        :param mask: mask for valid SMILES
+        :return: indices of SMILES selected for penalty calculation
+        """
+        active_idxs = []
+        for i in np.flatnonzero(mask):
+            if smilies[i] in self.smiles_memory:
+                scores[i] = 0
+            elif scores[i] >= self.minscore:
+                self.smiles_memory.add(smilies[i])
+                active_idxs.append(i)
+        return active_idxs
+
     def post_update(
         self,
         results: DiversityResults | None,
@@ -135,16 +161,8 @@ class DiversityFilter(ABC):
         smilies = sampled.smilies
         start = time.time()
 
-        active_idxs = []
-        active_smilies = []
-        # check if molecule has been seen before, or save it when it passes threshold
-        for i in np.flatnonzero(mask):
-            if smilies[i] in self.smiles_memory:
-                scores[i] = 0
-            elif scores[i] >= self.minscore:
-                self.smiles_memory.add(smilies[i])
-                active_idxs.append(i)
-                active_smilies.append(smilies[i])
+        active_idxs = self._select_active(scores, smilies, mask)
+        active_smilies = [smilies[i] for i in active_idxs]
         active_scores = scores[active_idxs]
 
         if len(active_idxs) == 0:
